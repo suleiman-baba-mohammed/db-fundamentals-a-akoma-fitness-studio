@@ -1,0 +1,26 @@
+-- Rebuilds the Akoma database from nothing: creates the akoma database if it is
+-- missing, drops the studio's tables and runs each script in order.
+--
+-- Run from the repository root:
+--   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+
+\set ON_ERROR_STOP on
+
+SELECT 'CREATE DATABASE akoma'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'akoma')
+\gexec
+
+\connect akoma
+
+DROP TABLE IF EXISTS
+    booking,
+    class_session,
+    class_type,
+    trainer,
+    membership,
+    plan_price,
+    plan,
+    staff,
+    member;
+
+\ir 01_tables.sql
