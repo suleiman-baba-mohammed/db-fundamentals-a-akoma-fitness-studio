@@ -1,0 +1,126 @@
+Command: psql -h localhost -p 5433 -U postgres -d akoma -f explore/02_probes.sql
+Run from: repository root, after explore/01_load_raw.sql
+Code: data and raw load at commit c45e543; script explore/02_probes.sql, git blob b86a53a2f8790a834f7731b23e0ceb5a41cc9d6a
+Date: 2026-12-09 10:40:30 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+Exit code: 0
+
+Output:
+
+=== Probe 1: bookings per class session against its capacity
+ class_name |   trainer    |  class_datetime  | capacity | bookings | over_capacity 
+------------+--------------+------------------+----------+----------+---------------
+ Yoga       | Comfort A.   | 2025-01-20 07:00 |       12 |        2 | f
+ HIIT       | Daniel K.    | 2025-02-03 07:00 |       10 |        5 | f
+ Pilates    | Comfort A.   | 2025-02-04 12:00 |        8 |        6 | f
+ Yoga       | Comfort A.   | 2025-02-05 18:00 |       12 |        9 | f
+ Spin       | Daniel K.    | 2025-02-06 07:00 |       10 |        5 | f
+ Strength   | Priscilla O. | 2025-02-07 12:00 |        8 |        9 | t
+ Yoga       | Comfort A.   | 2025-02-10 12:00 |       12 |        5 | f
+ Spin       | Daniel K.    | 2025-02-11 18:00 |       10 |        2 | f
+ Strength   | Priscilla O. | 2025-02-12 07:00 |        8 |        2 | f
+ HIIT       | Daniel K.    | 2025-02-13 12:00 |       10 |        5 | f
+ Pilates    | Comfort A.   | 2025-02-14 18:00 |        8 |        5 | f
+ Strength   | Priscilla O. | 2025-02-17 18:00 |        8 |        5 | f
+ HIIT       | Daniel K.    | 2025-02-18 07:00 |       10 |        4 | f
+ Pilates    | Comfort A.   | 2025-02-19 12:00 |        8 |        4 | f
+ Yoga       | Comfort A.   | 2025-02-20 18:00 |       12 |        4 | f
+ Spin       | Daniel K.    | 2025-02-21 07:00 |       10 |        3 | f
+ Pilates    | Comfort A.   | 2025-02-24 07:00 |        8 |        6 | f
+ Yoga       | Comfort A.   | 2025-02-25 12:00 |       12 |        6 | f
+ Spin       | Daniel K.    | 2025-02-26 18:00 |       10 |        3 | f
+ Strength   | Priscilla O. | 2025-02-27 07:00 |        8 |        5 | f
+(20 rows)
+
+
+=== Probe 2a: the same member booked into the same session more than once
+ member_email_ignoring_case | class_name |  class_datetime  | times_booked |                      bookings                       
+----------------------------+------------+------------------+--------------+-----------------------------------------------------
+ kwame.o@example.com        | Pilates    | 2025-02-04 12:00 |            2 | 6 as kwame.o@example.com, 95 as KWAME.O@example.com
+(1 row)
+
+
+=== Probe 2b: how many members there appear to be, by exact email and ignoring case
+ emails_exact | emails_ignoring_case 
+--------------+----------------------
+           12 |                   11
+(1 row)
+
+
+=== Probe 3a: member details repeated on every booking row
+ member_email_ignoring_case | rows_repeating_details | names | phones | plans | notes 
+----------------------------+------------------------+-------+--------+-------+-------
+ efua.s@example.com         |                     15 |     1 |      1 |     1 |     0
+ nana.a@example.com         |                     13 |     1 |      1 |     1 |     1
+ akosua.m@example.com       |                     11 |     1 |      1 |     1 |     1
+ kwame.o@example.com        |                     11 |     1 |      1 |     1 |     0
+ yaw.a@example.com          |                     11 |     1 |      1 |     1 |     1
+ ama.d@example.com          |                      9 |     1 |      1 |     1 |     0
+ esi.q@example.com          |                      8 |     1 |      1 |     1 |     1
+ yaa.b@example.com          |                      8 |     1 |      1 |     1 |     1
+ kofi.a@example.com         |                      7 |     1 |      1 |     1 |     1
+ abena.o@example.com        |                      1 |     1 |      1 |     1 |     0
+ kojo.a@example.com         |                      1 |     1 |      1 |     1 |     0
+(11 rows)
+
+
+=== Probe 3b: class details repeated on every booking row
+ class_name | rows_repeating_details | sessions | capacities_seen | trainers_seen 
+------------+------------------------+----------+-----------------+---------------
+ HIIT       |                     14 |        3 | 10              | Daniel K.
+ Pilates    |                     21 |        4 | 8               | Comfort A.
+ Spin       |                     13 |        4 | 10              | Daniel K.
+ Strength   |                     21 |        4 | 8               | Priscilla O.
+ Yoga       |                     26 |        5 | 12              | Comfort A.
+(5 rows)
+
+
+=== Probe 3c: does a note belong to the member or to the class?
+              measure               | value 
+------------------------------------+-------
+ most distinct notes for one member |     1
+ most distinct notes in one session |     6
+(2 rows)
+
+
+=== Probe 4: current_plan shows the wrong plan for bookings made before a plan change
+ booking_id | member_name | class_name |  class_datetime  | plan_shown_in_export | plan_on_that_date | changed_on 
+------------+-------------+------------+------------------+----------------------+-------------------+------------
+          2 | Kwame Owusu | HIIT       | 2025-02-03 07:00 | MONTHLY              | PAY_AS_YOU_GO     | 2025-02-10
+          6 | Kwame Owusu | Pilates    | 2025-02-04 12:00 | MONTHLY              | PAY_AS_YOU_GO     | 2025-02-10
+         95 | Kwame Owusu | Pilates    | 2025-02-04 12:00 | MONTHLY              | PAY_AS_YOU_GO     | 2025-02-10
+         12 | Kwame Owusu | Yoga       | 2025-02-05 18:00 | MONTHLY              | PAY_AS_YOU_GO     | 2025-02-10
+         87 | Kwame Owusu | Strength   | 2025-02-07 12:00 | MONTHLY              | PAY_AS_YOU_GO     | 2025-02-10
+         17 | Yaa Boateng | Yoga       | 2025-02-05 18:00 | CLASS_PACK           | MONTHLY           | 2025-02-14
+         88 | Yaa Boateng | Strength   | 2025-02-07 12:00 | CLASS_PACK           | MONTHLY           | 2025-02-14
+         30 | Yaa Boateng | Spin       | 2025-02-11 18:00 | CLASS_PACK           | MONTHLY           | 2025-02-14
+         34 | Yaa Boateng | HIIT       | 2025-02-13 12:00 | CLASS_PACK           | MONTHLY           | 2025-02-14
+(9 rows)
+
+
+=== Probe 5a: sessions with no bookings, which the export cannot show
+ fewest_bookings_in_any_session 
+--------------------------------
+                              2
+(1 row)
+
+
+=== Probe 5b: the columns the plans export keeps
+ column_name 
+-------------
+ plan
+ price_ghs
+ billing
+(3 rows)
+
+
+=== Probe 5c: who the plan-change log says made each change
+    changed_by    | first_name_matches_a_member 
+------------------+-----------------------------
+ Front desk (Esi) | t
+ Front desk (Esi) | t
+ Owner            | f
+(3 rows)
