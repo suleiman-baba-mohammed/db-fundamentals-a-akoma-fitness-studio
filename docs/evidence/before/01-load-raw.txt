@@ -1,0 +1,35 @@
+Command: psql -h localhost -p 5433 -U postgres -d postgres -f explore/01_load_raw.sql
+Run from: repository root, second run in a row (the first run created the akoma database; this run shows the script is safe to repeat)
+Code: data at commit 1d1bd36 (starter import); script explore/01_load_raw.sql, git blob 0a9a2328a33ff4d2f1b5ca10f32969fb59cd09b7
+Date: 2026-12-09 10:28:41 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+Exit code: 0
+
+Data lines in each file (header excluded), counted with: tail -n +2 FILE | wc -l
+  data/class_bookings.csv: 95
+  data/plans.csv: 3
+  data/plan_changes.csv: 3
+
+Output:
+You are now connected to database "akoma" as user "postgres".
+psql:explore/01_load_raw.sql:19: NOTICE:  drop cascades to 3 other objects
+DETAIL:  drop cascades to table raw.class_bookings
+drop cascades to table raw.plans
+drop cascades to table raw.plan_changes
+DROP SCHEMA
+CREATE SCHEMA
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+COPY 95
+COPY 3
+COPY 3
+    loaded_table    | row_count 
+--------------------+-----------
+ raw.class_bookings |        95
+ raw.plans          |         3
+ raw.plan_changes   |         3
+(3 rows)
