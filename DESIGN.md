@@ -209,6 +209,8 @@ Evidence: `docs/evidence/app/`.
 | Question 3 counts only members on a plan by the day asked, and not those who have left; the last class shown is the last one up to that day | A member who had not joined yet, or who told the studio they were going, did not stop quietly (A14, [evidence](docs/evidence/queries/question-3-who-can-stop.txt)) |
 | A member's phone may not be only spaces | The desk must be able to reach every member ([evidence](docs/evidence/app/06-refusal-messages-and-failures.txt)) |
 | A refusal's message leaves the member's email out, and a `Member` prints only its number | Messages and printed objects can reach a log, where contact details do not belong |
+| "Today" is the database function `studio_today()`, the date in Accra, used by every rule and statement | The studio's day was worked out in five places; now one decides it, whatever time zone a connection uses ([evidence](docs/evidence/app/08-data-access-cleanup.txt)) |
+| The demo and the tests put classes on the timetable through `ClassSessionDao`, not their own SQL | Every statement lives in the data-access layer and exists once ([evidence](docs/evidence/app/08-data-access-cleanup.txt)) |
 
 The full list of changes to the loaded data is in MODEL.md, section 5.
 
