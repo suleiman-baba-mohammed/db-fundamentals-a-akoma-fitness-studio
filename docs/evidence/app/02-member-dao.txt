@@ -1,0 +1,15 @@
+Command, run from the repository root with AKOMA_DB_PASSWORD set, after db/build.sql:
+  mvn -B test
+Code: on top of commit 704e3dc, uncommitted: src/main/java/com/akoma/dao/JdbcMemberDao.java blob 17e85fe7ededf835d498f2a51b0946cf5503e9d3, src/main/java/com/akoma/dao/MemberDao.java blob 05435b3fe6d59ba6e9769688c4c5e65e07781da7, src/main/java/com/akoma/db/DatabaseErrors.java blob 4e795bebcc238bf2e39c69c883438f65ca390dd2, src/main/java/com/akoma/error/EmailAlreadyUsedException.java blob 53dc0e0a6f7b36e0b5300b9fcbc25f2d6a14f455, src/main/java/com/akoma/error/MemberNotFoundException.java blob babae46bca29fc26bb3ef540ad399f6f134c30f7, src/main/java/com/akoma/error/MemberStillBookedException.java blob e6bdd1935b6b6dc3e8faa7b1ad8e677bd3aa9197, src/main/java/com/akoma/error/RefusedException.java blob 5fe0572650594adbc9923437a1ad663c564eea68, src/main/java/com/akoma/error/UnknownPlanException.java blob fa64848741cd64d3ae3b89a453f2b9c2ff82377a, src/main/java/com/akoma/model/Emails.java blob 0ba7c9107d800fff59236b05b83703b60d7e7369, src/main/java/com/akoma/model/Member.java blob d08eabe9585bde864eef4eb7a6eb181dd8e88db4, src/main/java/com/akoma/model/NewMember.java blob 4c8c43a374762cd2cc51ebf63f91fc01fdc605c4, src/test/java/com/akoma/dao/JdbcMemberDaoTest.java blob 1c4f576894307945956528989fb905e05191395f, src/test/java/com/akoma/dao/RolledBackConnection.java blob 1e0149a7784c3d48902c5d48e8a19991b762ece8
+Date: 2026-12-10 16:24:48 +0000
+Java: openjdk version "25.0.5.0.2" 2026-10-22 LTS
+Maven: Apache Maven 3.9.16 (2bdd9fddda4b155ebf8000e807eb73fd829a51d5)
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Exit code: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.545 s -- in com.akoma.dao.JdbcMemberDaoTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.akoma.db.DatabaseSettingsTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.259 s -- in com.akoma.db.TransactionsTest
+[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
