@@ -4,6 +4,7 @@ import com.akoma.dao.BookingDao;
 import com.akoma.dao.JdbcBookingDao;
 import com.akoma.dao.JdbcMemberDao;
 import com.akoma.dao.MemberDao;
+import com.akoma.db.DataAccessException;
 import com.akoma.db.DatabaseSettings;
 import com.akoma.db.DriverManagerConnectionSource;
 import com.akoma.db.StaffId;
@@ -52,12 +53,20 @@ public final class Demo {
     }
 
     public static void main(String[] args) {
-        Map<String, String> environment = System.getenv();
-        DatabaseSettings settings = DatabaseSettings.fromEnvironment(environment);
-        Transactions transactions = new Transactions(new DriverManagerConnectionSource(settings));
-        String runId = Long.toString(Instant.now().getEpochSecond());
-        new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(), System.out, runId,
-                staffFromEnvironment(environment)).run();
+        try {
+            Map<String, String> environment = System.getenv();
+            DatabaseSettings settings = DatabaseSettings.fromEnvironment(environment);
+            Transactions transactions =
+                    new Transactions(new DriverManagerConnectionSource(settings));
+            String runId = Long.toString(Instant.now().getEpochSecond());
+            new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(), System.out,
+                    runId, staffFromEnvironment(environment)).run();
+        } catch (IllegalStateException | DataAccessException failure) {
+            // A missing setting or an unreachable database: one line saying what to fix,
+            // not a stack trace, and an exit code a script can check.
+            System.err.println("The demo stopped: " + failure.getMessage());
+            System.exit(1);
+        }
     }
 
     /**

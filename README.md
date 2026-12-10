@@ -111,3 +111,10 @@ leaves nothing. The demo signs in as `akoma_app` and commits its work.
 The demo commits what it does, in the name of a staff member, because nothing a member
 or a booking leaves behind can be deleted. Each run uses its own emails and classes, so
 it can be run again; `db/build.sql` returns the database to the seed.
+
+Where failures show: a step the studio's rules refuse prints `Refused:` and the reason,
+and the demo carries on, because refusing is part of what it shows. A missing setting
+or a database it cannot reach prints one line starting `The demo stopped:` on standard
+error and exits with code 1. A failed Java test is reported by Maven, with the details
+in `target/surefire-reports/`; a failed database test prints `FAIL` and stops psql with
+a non-zero exit code.
