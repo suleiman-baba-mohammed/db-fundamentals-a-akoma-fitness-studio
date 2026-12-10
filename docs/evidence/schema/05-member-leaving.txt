@@ -1,0 +1,46 @@
+Commands, run from the repository root:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/05_member_leaving_test.sql
+Code: on top of commit 75a9d88, uncommitted: db/build.sql blob 83d8e13c86dcd568fa7053d14c50c452af2d6b3b, db/05_member_leaving.sql blob e0ba092e2629fdc9fbb8e9cf746126811de357b8, db/tests/05_member_leaving_test.sql blob efd645682e41141734c06e59a1dd0a8e84831220, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 16:20:16 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Build exit code: 0
+Test exit code: 0
+Test output:
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+BEGIN
+INSERT 0 1
+SET
+INSERT 0 1
+INSERT 0 2
+INSERT 0 2
+INSERT 0 1
+INSERT 0 1
+INSERT 0 3
+INSERT 0 2
+the LEFT plan
+PASS LEFT is a plan, with no price
+leaving
+PASS leaving while booked for a class still to come: refused with 23514 membership_left_without_bookings
+PASS cancelling that booking: accepted
+PASS leaving from tomorrow, keeping tonight's class: accepted
+PASS Kojo's plan is TEST_MONTHLY today and LEFT from tomorrow
+PASS nothing about Kojo was removed
+a member who has left cannot be booked
+PASS booking a class after leaving: refused with 23514 booking_member_not_left
+PASS making a cancelled booking stand again after leaving: refused with 23514 booking_member_not_left
+PASS moving tonight's booking to a class after leaving: refused with 23514 booking_member_not_left
+PASS cancelling tonight's booking: accepted
+PASS a member who has not left books the same class: accepted
+returning
+PASS Kojo rejoins on TEST_MONTHLY from day 15: accepted
+PASS still refused for a class while he was away: refused with 23514 booking_member_not_left
+PASS booked again for a class after he returns: accepted
+ROLLBACK
+All member leaving tests passed.

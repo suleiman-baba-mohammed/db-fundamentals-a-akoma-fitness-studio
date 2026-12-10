@@ -1,11 +1,11 @@
 Commands, run from the repository root:
   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
   psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/03_seed_test.sql
-Code: on top of commit ffe69c4, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/04_history_rules.sql blob 6805d54635a95d69e2912874cb086919efdebf28, db/tests/03_seed_test.sql blob c4603ea095bbd544d8ba5eaea17890213eb40f6d, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
-Date: 2026-12-10 10:45:27 +0000
+Code: on top of commit 75a9d88, uncommitted: db/build.sql blob 83d8e13c86dcd568fa7053d14c50c452af2d6b3b, db/05_member_leaving.sql blob e0ba092e2629fdc9fbb8e9cf746126811de357b8, db/tests/03_seed_test.sql blob d99a18fddc11694bc68de616f4484ad0c27a28ac, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 16:20:15 +0000
 Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
-Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
+Client: psql (PostgreSQL) 18.7
 Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
 
 Build exit code: 0
@@ -19,7 +19,7 @@ row counts
 PASS 11 members: Kwame Owusu once, not twice
 PASS 6 notes, one for each member who has one
 PASS 20 class sessions, 5 class types, 3 trainers
-PASS 3 plans, each with one price
+PASS the export's 3 plans, each with one price
 PASS 93 of the 95 bookings loaded
 refused bookings
 PASS booking 95, Kwame Owusu's second Pilates booking, not loaded

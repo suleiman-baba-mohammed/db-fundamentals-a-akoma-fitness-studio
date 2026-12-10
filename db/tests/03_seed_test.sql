@@ -17,8 +17,10 @@ SELECT pg_temp.expect_true('20 class sessions, 5 class types, 3 trainers',
     $$SELECT (SELECT count(*) FROM class_session) = 20
          AND (SELECT count(*) FROM class_type) = 5
          AND (SELECT count(*) FROM trainer) = 3$$);
-SELECT pg_temp.expect_true('3 plans, each with one price',
-    $$SELECT (SELECT count(*) FROM plan) = 3 AND (SELECT count(*) FROM plan_price) = 3$$);
+-- LEFT, added by db/05_member_leaving.sql, is not in the export and has no price.
+SELECT pg_temp.expect_true('the export''s 3 plans, each with one price',
+    $$SELECT (SELECT count(*) FROM plan WHERE code <> 'LEFT') = 3
+         AND (SELECT count(*) FROM plan_price) = 3$$);
 SELECT pg_temp.expect_true('93 of the 95 bookings loaded',
     $$SELECT count(*) = 93 FROM booking$$);
 
