@@ -34,6 +34,7 @@ final class TestClasses {
                                     AND taken.starts_at = evening.starts_at)
                 GROUP BY ct.class_type_id, t.trainer_id
                 RETURNING session_id
-                """, Integer.class, capacity, daysFromToday, daysFromToday, classType, "Comfort A.");
+                """, Integer.class,
+                capacity, daysFromToday, daysFromToday, classType, "Comfort A.");
     }
 }

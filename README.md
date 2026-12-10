@@ -77,7 +77,8 @@ and roll back.
 
 ```bash
 psql -h localhost -p 5433 -U postgres -d akoma -f db/queries/business_questions.sql
-psql -h localhost -p 5433 -U postgres -d akoma -v email=kwame.o@example.com -f db/queries/booking_timeline.sql
+psql -h localhost -p 5433 -U postgres -d akoma -v email=kwame.o@example.com \
+     -f db/queries/booking_timeline.sql
 ```
 
 The questions take `-v today=`, `-v history_email=`, `-v plan_email=` and

@@ -92,7 +92,8 @@ class TransactionsTest {
         DataAccessException failure = assertThrows(DataAccessException.class,
                 () -> transactions.asStaff(ESI, connection -> {
                     attempts.incrementAndGet();
-                    throw new SQLException("simulated collision", Transactions.SERIALIZATION_FAILURE);
+                    throw new SQLException("simulated collision",
+                            Transactions.SERIALIZATION_FAILURE);
                 }));
 
         assertEquals(Transactions.MAX_ATTEMPTS, attempts.get());

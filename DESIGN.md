@@ -54,15 +54,15 @@ by adding a backdated row. Evidence: `docs/evidence/schema/04-history-rules.txt`
 "A class can never be booked past its capacity" cannot be a `CHECK` constraint, because
 it compares one booking with all the others in the class. It is a trigger
 (`db/02_capacity_rule.sql`) that counts the standing bookings before accepting a new,
-moved or restored one. Counting alone is not enough when two desks book the last place at the same
-moment: both count one free place. The trigger therefore first writes the session's
-row, which makes the second booking wait for the first and then count again.
+moved or restored one. Counting alone is not enough when two desks book the last place
+at the same moment: both count one free place. The trigger therefore first writes the
+session's row, which makes the second booking wait for the first and then count again.
 
 `db/tests/capacity_race.sh` runs that race between two connections. Under READ
 COMMITTED, REPEATABLE READ and SERIALIZABLE, the class keeps one booking. A control run,
 with a trigger that only counts, ends with two bookings in a one-place class, which shows
-the test would catch an overbooking. Evidence: `docs/evidence/schema/02-capacity-race-before.txt`
-and `02-capacity-race-after.txt`. The session in the export that was already overbooked
+the test would catch an overbooking. Evidence:
+`docs/evidence/schema/02-capacity-race-before.txt` and `02-capacity-race-after.txt`. The session in the export that was already overbooked
 (booking 94) is refused when the data is loaded (A12).
 
 ### Every foreign key refuses deletion
@@ -80,9 +80,9 @@ booking, note) has a generated number as its key, so names and emails can be cor
 without changing the rows that point at them. A price and a plan period are keyed by
 what they belong to and the date they start (`plan_id, valid_from` and
 `member_id, valid_from`), which also makes two prices or plans starting the same day
-impossible. The natural rules are kept as unique constraints: one member per email (stored in lower case, so `KWAME.O@` and `kwame.o@`
-are one member, A11), one plan per code, one booking per member per class, and one class
-at a time for each trainer.
+impossible. The natural rules are kept as unique constraints: one member per email
+(stored in lower case, so `KWAME.O@` and `kwame.o@` are one member, A11), one plan per
+code, one booking per member per class, and one class at a time for each trainer.
 
 ## 2. How the schema takes on virtual classes without a rebuild
 
