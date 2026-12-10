@@ -18,7 +18,12 @@ import java.util.Optional;
  */
 public interface MemberDao {
 
-    /** Saves the member and their first plan, starting today. */
+    /**
+     * Saves the member and their first plan, starting today. The member is inserted
+     * first, so when the plan is refused (an UnknownPlanException) the member row is
+     * already in the transaction: the caller must roll it back, as
+     * com.akoma.db.Transactions does whenever the work throws.
+     */
     Member create(Connection connection, NewMember member) throws SQLException;
 
     Optional<Member> findById(Connection connection, int memberId) throws SQLException;

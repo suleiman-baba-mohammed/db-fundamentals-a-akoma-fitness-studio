@@ -17,8 +17,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * MemberDao over JDBC. Each statement is fixed text and every value reaches the database
- * as a parameter. "Today" is the studio's day in Accra, the day the database's own rules
+ * MemberDao over JDBC. Each statement is fixed text and every value reaches the
+ * database as a parameter. A failure that is not one of the studio's refusals is passed
+ * on as SQLException; com.akoma.db.Transactions turns it into a DataAccessException at
+ * the one boundary every unit of work goes through, so it is wrapped once, not here.
+ * "Today" is studio_today(), the studio's day in Accra that the database's own rules
  * use.
  */
 public final class JdbcMemberDao implements MemberDao {
@@ -56,8 +59,10 @@ public final class JdbcMemberDao implements MemberDao {
             SET full_name = ?, email = ?, phone = ?
             WHERE member_id = ?
             """;
-    // Adds nothing when the member has already left by tomorrow, so deleting twice is safe.
-    private static final String INSERT_LEAVING = """
+    // Deleting a member adds this plan period on LEFT from tomorrow; no row is removed.
+    // It adds nothing when the member has already left by tomorrow, so deleting twice is
+    // safe.
+    private static final String INSERT_LEFT_PERIOD = """
             INSERT INTO membership (member_id, valid_from, plan_id)
             SELECT ?, studio_today() + 1, plan_id
             FROM plan
@@ -88,7 +93,10 @@ public final class JdbcMemberDao implements MemberDao {
             insert.setString(2, member.email());
             insert.setString(3, member.phone());
             try (ResultSet created = insert.executeQuery()) {
-                created.next();
+                if (!created.next()) {
+                    throw new IllegalStateException(
+                            "The database returned no number for the new member.");
+                }
                 return created.getInt("member_id");
             }
         } catch (SQLException failure) {
@@ -148,7 +156,7 @@ public final class JdbcMemberDao implements MemberDao {
 
     @Override
     public void delete(Connection connection, int memberId) throws SQLException {
-        try (PreparedStatement insert = connection.prepareStatement(INSERT_LEAVING)) {
+        try (PreparedStatement insert = connection.prepareStatement(INSERT_LEFT_PERIOD)) {
             insert.setInt(1, memberId);
             insert.setInt(2, memberId);
             insert.executeUpdate();

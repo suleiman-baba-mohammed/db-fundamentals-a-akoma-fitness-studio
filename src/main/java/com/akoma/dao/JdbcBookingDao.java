@@ -23,8 +23,11 @@ import java.util.Optional;
 
 /**
  * BookingDao over JDBC. Each statement is fixed text and every value reaches the
- * database as a parameter. The database decides whether a class has room, so two desks
- * booking the last place at once cannot both get it (db/02_capacity_rule.sql).
+ * database as a parameter. A failure that is not one of the studio's refusals is passed
+ * on as SQLException; com.akoma.db.Transactions turns it into a DataAccessException at
+ * the one boundary every unit of work goes through, so it is wrapped once, not here.
+ * The database decides whether a class has room, so two desks booking the last place
+ * at once cannot both get it (db/02_capacity_rule.sql).
  */
 public final class JdbcBookingDao implements BookingDao {
 
