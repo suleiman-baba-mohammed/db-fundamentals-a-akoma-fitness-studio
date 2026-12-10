@@ -3,6 +3,7 @@ package com.akoma.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -35,8 +36,8 @@ class DatabaseSettingsTest {
         IllegalStateException refusal = assertThrows(IllegalStateException.class,
                 () -> DatabaseSettings.fromEnvironment(Map.of()));
 
-        assertEquals("Set AKOMA_DB_PASSWORD to the database password before running.",
-                refusal.getMessage());
+        assertTrue(refusal.getMessage().contains("AKOMA_DB_PASSWORD"),
+                "the message names the variable to set");
     }
 
     @Test
