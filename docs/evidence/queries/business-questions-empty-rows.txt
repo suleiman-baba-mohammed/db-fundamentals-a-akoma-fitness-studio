@@ -1,21 +1,26 @@
 Command, run from the repository root after db/build.sql:
   psql -h localhost -p 5433 -U postgres -d akoma -f db/tests/05_business_questions_check.sql
-Code: on top of commit 6b966af, uncommitted: db/queries/business_questions.sql blob 270f7b442454695ba0250c84520d3ad0821adbbf, db/tests/05_business_questions_check.sql blob 784d94925bb69706e04eb8d66df2ba2aae8fe1cc
-Date: 2026-12-10 10:53:47 +0000
+Code: commit 73b775b, plus uncommitted: db/queries/business_questions.sql blob fab495d84ad8de21274ebed91730685179b8d093, db/tests/05_business_questions_check.sql blob 2e2830e81aa74971b359a3ba6c788fbc7b8d6066
+Date: 2026-12-10 22:49:59 +0000
 Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
 Client: psql (PostgreSQL) 18.7
 Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
 
 Exit code: 0
-Added for the check and rolled back: the Spin session on 2025-02-28 18:00 (nobody booked) and Adwoa Mensah (never booked).
+Added for the check and rolled back: the Spin session on 2025-02-28 18:00 (nobody booked), Adwoa
+Mensah (joined 2025-01-01, never booked), Kojo Mensah (joins 2025-03-15) and Ama Owusu (left 2025-02-10).
+Question 1 lists the Spin session at 0%; question 3 lists Adwoa Mensah with no last class, and
+neither Kojo Mensah nor Ama Owusu.
 
+Output:
 BEGIN
 INSERT 0 1
 SET
 INSERT 0 1
-INSERT 0 1
-INSERT 0 1
+ALTER TABLE
+INSERT 0 3
+INSERT 0 4
 1. How full was each class last month?
   class   |   starts_at_accra   |   trainer    | booked | capacity | percent_full 
 ----------+---------------------+--------------+--------+----------+--------------

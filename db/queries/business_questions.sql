@@ -91,7 +91,9 @@ ORDER BY place, trainer
 \echo '3. Which members have quietly stopped coming?'
 -- Note: "coming" is a standing booking for a class in the 30 days up to and including
 -- today, because the studio records bookings, not attendance; NOT EXISTS keeps members
--- who never booked, shown with no last class.
+-- who never booked, shown with no last class. Only members on a plan by today count:
+-- one who joined later had not stopped, and one who has left did not stop quietly
+-- (MODEL.md, A14). The last class is the last one up to today, not one booked ahead.
 WITH last_30_days AS (
     SELECT ($1::date - 30)::timestamp AT TIME ZONE 'Africa/Accra' AS starts,
            ($1::date + 1)::timestamp AT TIME ZONE 'Africa/Accra' AS ends
@@ -103,10 +105,17 @@ SELECT m.full_name,
         FROM booking AS b
         JOIN class_session AS s USING (session_id)
         WHERE b.member_id = m.member_id
-          AND b.status = 'booked') AS last_class_accra
+          AND b.status = 'booked'
+          AND s.starts_at < last_30_days.ends) AS last_class_accra
 FROM member AS m
 CROSS JOIN last_30_days
-WHERE NOT EXISTS (
+WHERE EXISTS (
+    SELECT FROM membership AS ms
+    WHERE ms.member_id = m.member_id
+      AND ms.valid_from <= $1::date
+)
+  AND NOT member_had_left_on(m.member_id, $1::date)
+  AND NOT EXISTS (
     SELECT FROM booking AS b
     JOIN class_session AS s USING (session_id)
     WHERE b.member_id = m.member_id

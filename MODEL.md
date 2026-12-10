@@ -337,6 +337,10 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
   booking (A9). A future booking is a plan to come, not a visit; counting it would hide a
   member who booked once far ahead and never came. With this rule Kojo Anane and Abena
   Osei, whose only class was on 2025-01-20, have stopped coming.
+- **Who can have stopped:** only a member on a plan by today. A member whose first plan
+  starts after today had not joined yet, and a member on the `LEFT` plan (A18) told the
+  studio they were going, so neither stopped quietly. The last class shown is the last
+  one up to today.
 
 ### A15. Are class packs counted down?
 - **Unclear:** CLASS_PACK is "180 per 10 classes". Yaw Antwi has 11 bookings, from
