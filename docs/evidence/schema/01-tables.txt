@@ -1,11 +1,11 @@
 Commands, run from the repository root:
   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
   psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/01_tables_test.sql
-Code: on top of commit 4c77bda, uncommitted: db/build.sql blob 61517012babf7c77cf73f2ad993e3029fcf1ca66, db/03_seed.sql blob 13a1f7157d32642bbd0ecc180a7326f3a2cbf751, db/tests/01_tables_test.sql blob 04fda56e0ed1b2e82102a8133b8767324f5ab580, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
-Date: 2026-12-10 10:21:35 +0000
+Code: on top of commit 5c54979, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/04_history_rules.sql blob b5a61a33eeda67d8475e76cbf2835f3281074331, db/tests/01_tables_test.sql blob a16bf4bb43cfb1422809d39b18925e91f136b4e3, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 10:31:52 +0000
 Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
-Client: psql (PostgreSQL) 18.7
+Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
 Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
 
 Build exit code: 0
@@ -17,6 +17,7 @@ CREATE FUNCTION
 BEGIN
 INSERT 0 3
 INSERT 0 1
+SET
 INSERT 0 1
 INSERT 0 1
 INSERT 0 1

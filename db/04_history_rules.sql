@@ -1,0 +1,227 @@
+-- The owner's rule that history is never lost, and that every change names who made it
+-- (MODEL.md, business rules 5, 7, 8 and 9).
+--
+-- These rules are created after the old exports are loaded (db/03_seed.sql), because
+-- the old records cannot say who made them (MODEL.md, A17). From here on:
+--   - every new price, plan period, note and booking change names a staff member,
+--     taken from the setting akoma.staff_id, or it is refused;
+--   - every new booking and every change to its status or session is written to
+--     booking_audit;
+--   - prices, plan periods and audit rows are only ever added;
+--   - a booking is never deleted and never moves to another member;
+--   - every member has at least one plan period when the transaction commits.
+--
+-- A client names the staff member once per transaction, before its changes:
+--   SELECT set_config('akoma.staff_id', '1', true);
+-- The third argument, true, makes the setting end with the transaction, so a
+-- connection reused from a pool never carries one person's name into the next change.
+--
+-- SQLSTATEs used, so a client can tell the refusals apart:
+--   23502 (not_null_violation), constraint staff_named: no staff member was named.
+--   23001 (restrict_violation): a change that would rewrite history.
+--   23514 (check_violation), constraint member_has_membership: a member with no plan.
+
+-- Returns the staff member named for the current transaction, or refuses the change.
+CREATE OR REPLACE FUNCTION staff_making_change() RETURNS integer
+LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    -- Once a transaction-local setting ends, PostgreSQL reports it as an empty string
+    -- rather than missing, so both mean that nobody was named.
+    named_staff text := nullif(current_setting('akoma.staff_id', true), '');
+BEGIN
+    IF named_staff IS NULL THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'not_null_violation',
+            CONSTRAINT = 'staff_named',
+            MESSAGE = 'no staff member is named for this change',
+            HINT = 'Name one first: SELECT set_config(''akoma.staff_id'', <staff_id>, true).';
+    END IF;
+    RETURN named_staff::integer;
+END;
+$$;
+
+-- The author and time of a new row are always taken from the database, never from the
+-- client, so a client cannot record a change in someone else's name or at another time.
+-- A staff id that does not exist is refused by the column's foreign key.
+CREATE OR REPLACE FUNCTION plan_price_name_author() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.set_by_staff_id := staff_making_change();
+    NEW.set_at := now();
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER plan_price_author
+    BEFORE INSERT ON plan_price
+    FOR EACH ROW EXECUTE FUNCTION plan_price_name_author();
+
+CREATE OR REPLACE FUNCTION membership_name_author() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.recorded_by_staff_id := staff_making_change();
+    NEW.recorded_at := now();
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER membership_author
+    BEFORE INSERT ON membership
+    FOR EACH ROW EXECUTE FUNCTION membership_name_author();
+
+CREATE OR REPLACE FUNCTION member_note_name_author() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.written_by_staff_id := staff_making_change();
+    NEW.written_at := now();
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER member_note_author
+    BEFORE INSERT ON member_note
+    FOR EACH ROW EXECUTE FUNCTION member_note_name_author();
+
+-- One row per new booking and per change to a booking's status or session. The old
+-- values are empty on the row for a new booking. Bookings imported from the old export
+-- have no row here: nobody recorded who made them (MODEL.md, A17).
+CREATE TABLE booking_audit (
+    audit_id            integer GENERATED ALWAYS AS IDENTITY,
+    booking_id          integer     NOT NULL,
+    old_status          text,
+    new_status          text        NOT NULL,
+    old_session_id      integer,
+    new_session_id      integer     NOT NULL,
+    changed_at          timestamptz NOT NULL,
+    changed_by_staff_id integer     NOT NULL,
+    CONSTRAINT booking_audit_pk PRIMARY KEY (audit_id),
+    CONSTRAINT booking_audit_old_values_together_ck
+        CHECK ((old_status IS NULL) = (old_session_id IS NULL)),
+    CONSTRAINT booking_audit_booking_fk FOREIGN KEY (booking_id)
+        REFERENCES booking (booking_id) ON DELETE RESTRICT,
+    CONSTRAINT booking_audit_old_session_fk FOREIGN KEY (old_session_id)
+        REFERENCES class_session (session_id) ON DELETE RESTRICT,
+    CONSTRAINT booking_audit_new_session_fk FOREIGN KEY (new_session_id)
+        REFERENCES class_session (session_id) ON DELETE RESTRICT,
+    CONSTRAINT booking_audit_changed_by_fk FOREIGN KEY (changed_by_staff_id)
+        REFERENCES staff (staff_id) ON DELETE RESTRICT
+);
+
+CREATE INDEX booking_audit_booking_idx ON booking_audit (booking_id);
+CREATE INDEX booking_audit_old_session_idx ON booking_audit (old_session_id);
+CREATE INDEX booking_audit_new_session_idx ON booking_audit (new_session_id);
+CREATE INDEX booking_audit_changed_by_idx ON booking_audit (changed_by_staff_id);
+
+-- Runs after the change, so a booking the capacity rule refuses leaves no audit row.
+CREATE OR REPLACE FUNCTION booking_record_change() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO booking_audit (booking_id, old_status, new_status, old_session_id,
+                               new_session_id, changed_at, changed_by_staff_id)
+    VALUES (NEW.booking_id,
+            CASE WHEN TG_OP = 'UPDATE' THEN OLD.status END,
+            NEW.status,
+            CASE WHEN TG_OP = 'UPDATE' THEN OLD.session_id END,
+            NEW.session_id,
+            now(),
+            staff_making_change());
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER booking_audit_new
+    AFTER INSERT ON booking
+    FOR EACH ROW EXECUTE FUNCTION booking_record_change();
+
+CREATE TRIGGER booking_audit_change
+    AFTER UPDATE OF status, session_id ON booking
+    FOR EACH ROW
+    WHEN (OLD.status IS DISTINCT FROM NEW.status
+          OR OLD.session_id IS DISTINCT FROM NEW.session_id)
+    EXECUTE FUNCTION booking_record_change();
+
+-- Refuses any change but an insert to a table whose rows are history. TRUNCATE is
+-- refused too, because it removes rows without firing the row triggers.
+CREATE OR REPLACE FUNCTION refuse_rewriting_history() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION USING
+        ERRCODE = 'restrict_violation',
+        CONSTRAINT = TG_TABLE_NAME || '_insert_only',
+        MESSAGE = format('%s rows are history and are only ever added; %s is refused',
+                         TG_TABLE_NAME, TG_OP);
+END;
+$$;
+
+CREATE TRIGGER plan_price_insert_only
+    BEFORE UPDATE OR DELETE ON plan_price
+    FOR EACH ROW EXECUTE FUNCTION refuse_rewriting_history();
+CREATE TRIGGER plan_price_insert_only_truncate
+    BEFORE TRUNCATE ON plan_price
+    FOR EACH STATEMENT EXECUTE FUNCTION refuse_rewriting_history();
+
+CREATE TRIGGER membership_insert_only
+    BEFORE UPDATE OR DELETE ON membership
+    FOR EACH ROW EXECUTE FUNCTION refuse_rewriting_history();
+CREATE TRIGGER membership_insert_only_truncate
+    BEFORE TRUNCATE ON membership
+    FOR EACH STATEMENT EXECUTE FUNCTION refuse_rewriting_history();
+
+CREATE TRIGGER booking_audit_insert_only
+    BEFORE UPDATE OR DELETE ON booking_audit
+    FOR EACH ROW EXECUTE FUNCTION refuse_rewriting_history();
+CREATE TRIGGER booking_audit_insert_only_truncate
+    BEFORE TRUNCATE ON booking_audit
+    FOR EACH STATEMENT EXECUTE FUNCTION refuse_rewriting_history();
+
+-- A booking is cancelled, never deleted, and always stays with the member who made it,
+-- so a member's booking history can be trusted in a dispute (MODEL.md, rule 8).
+CREATE OR REPLACE FUNCTION booking_keep_history() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'restrict_violation',
+            CONSTRAINT = 'booking_member_unchanged',
+            MESSAGE = format('booking %s belongs to member %s and cannot move to another member',
+                             OLD.booking_id, OLD.member_id);
+    END IF;
+    RAISE EXCEPTION USING
+        ERRCODE = 'restrict_violation',
+        CONSTRAINT = 'booking_never_deleted',
+        MESSAGE = 'bookings are cancelled, never deleted';
+END;
+$$;
+
+CREATE TRIGGER booking_never_deleted
+    BEFORE DELETE ON booking
+    FOR EACH ROW EXECUTE FUNCTION booking_keep_history();
+CREATE TRIGGER booking_never_deleted_truncate
+    BEFORE TRUNCATE ON booking
+    FOR EACH STATEMENT EXECUTE FUNCTION booking_keep_history();
+CREATE TRIGGER booking_member_unchanged
+    BEFORE UPDATE OF member_id ON booking
+    FOR EACH ROW
+    WHEN (OLD.member_id IS DISTINCT FROM NEW.member_id)
+    EXECUTE FUNCTION booking_keep_history();
+
+-- Checked when the transaction commits rather than after each statement, so a new
+-- member and their first plan period can be saved in either order in one transaction.
+-- Only a new member needs checking: plan periods are never deleted.
+CREATE OR REPLACE FUNCTION member_require_membership() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM membership WHERE member_id = NEW.member_id) THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'check_violation',
+            CONSTRAINT = 'member_has_membership',
+            MESSAGE = format('member %s has no plan', NEW.member_id);
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER member_has_membership
+    AFTER INSERT ON member
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION member_require_membership();

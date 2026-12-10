@@ -17,6 +17,10 @@ INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Ama Darko', 'test.ama@example.com', '0244332211'),
        (9002, 'Kwame Owusu', 'test.kwame@example.com', '0201234567'),
        (9003, 'Esi Quaye', 'test.esi@example.com', '0244880007');
+INSERT INTO staff (staff_id, full_name, role) OVERRIDING SYSTEM VALUE
+VALUES (9001, 'Esi', 'front desk');
+-- Every booking change below is made in Esi's name, as db/04_history_rules.sql requires.
+SET LOCAL akoma.staff_id = '9001';
 INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Priscilla O.');
 INSERT INTO class_type (class_type_id, name, default_capacity) OVERRIDING SYSTEM VALUE

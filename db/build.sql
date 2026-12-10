@@ -1,6 +1,8 @@
 -- Rebuilds the Akoma database from nothing: creates the akoma database if it is
 -- missing, drops the studio's tables (their triggers go with them; functions are
--- replaced) and runs each script in order, ending with the load of the old exports.
+-- replaced) and runs each script in order: the tables, the capacity rule, the load of
+-- the old exports and, last, the history rules, which apply only to changes made after
+-- the load.
 --
 -- Run from the repository root:
 --   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
@@ -14,6 +16,7 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'akoma')
 \connect akoma
 
 DROP TABLE IF EXISTS
+    booking_audit,
     booking,
     class_session,
     class_type,
@@ -28,3 +31,4 @@ DROP TABLE IF EXISTS
 \ir 01_tables.sql
 \ir 02_capacity_rule.sql
 \ir 03_seed.sql
+\ir 04_history_rules.sql

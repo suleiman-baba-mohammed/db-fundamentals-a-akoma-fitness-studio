@@ -21,11 +21,21 @@ run_sql() {
     "$PSQL" "${CONNECT[@]}" -c "$1"
 }
 
+# Every member needs a plan, and every change names a staff member
+# (db/04_history_rules.sql), so the race brings its own staff member and plan.
 set_up() {
     run_sql "
+        INSERT INTO staff (staff_id, full_name, role) OVERRIDING SYSTEM VALUE
+        VALUES (9101, 'Race Staff', 'front desk');
+        SET akoma.staff_id = '9101';
+        INSERT INTO plan (plan_id, code, billing) OVERRIDING SYSTEM VALUE
+        VALUES (9101, 'RACE_PLAN', 'per class');
         INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
         VALUES (9101, 'Race Member A', 'race.a@example.com', '0200000001'),
                (9102, 'Race Member B', 'race.b@example.com', '0200000002');
+        INSERT INTO membership (member_id, valid_from, plan_id)
+        VALUES (9101, '2025-03-01', 9101),
+               (9102, '2025-03-01', 9101);
         INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
         VALUES (9101, 'Race Trainer');
         INSERT INTO class_type (class_type_id, name, default_capacity) OVERRIDING SYSTEM VALUE
@@ -35,13 +45,24 @@ set_up() {
         VALUES (9101, 9101, 9101, '2025-03-01 07:00+00', 1);"
 }
 
+# The race's rows are test rows, so removing them is not rewriting the studio's
+# history. Bookings, plan periods and audit rows refuse DELETE, so the clean-up turns
+# off triggers for its own session (session_replication_role = replica, which needs
+# the postgres superuser) and deletes children before parents, because the foreign
+# keys, being triggers too, are off as well.
 clean_up() {
     run_sql "
+        SET session_replication_role = replica;
+        DELETE FROM booking_audit WHERE booking_id IN
+            (SELECT booking_id FROM booking WHERE session_id = 9101);
         DELETE FROM booking WHERE session_id = 9101;
+        DELETE FROM membership WHERE member_id IN (9101, 9102);
         DELETE FROM class_session WHERE session_id = 9101;
         DELETE FROM class_type WHERE class_type_id = 9101;
         DELETE FROM trainer WHERE trainer_id = 9101;
-        DELETE FROM member WHERE member_id IN (9101, 9102);"
+        DELETE FROM member WHERE member_id IN (9101, 9102);
+        DELETE FROM plan WHERE plan_id = 9101;
+        DELETE FROM staff WHERE staff_id = 9101;"
 }
 
 # A copy of the trigger function that only reads the session row, used only for the
@@ -89,6 +110,7 @@ race() {
     set_up
     result_a=$(mktemp)
     "$PSQL" "${CONNECT[@]}" -c "
+        SET akoma.staff_id = '9101';
         BEGIN ISOLATION LEVEL $isolation;
         INSERT INTO booking (member_id, session_id) VALUES (9101, 9101);
         SELECT pg_sleep(3);
@@ -96,6 +118,7 @@ race() {
     local pid_a=$!
     sleep 1
     result_b=$("$PSQL" "${CONNECT[@]}" -c "
+        SET akoma.staff_id = '9101';
         BEGIN ISOLATION LEVEL $isolation;
         INSERT INTO booking (member_id, session_id) VALUES (9102, 9101);
         COMMIT;" 2>&1 || true)

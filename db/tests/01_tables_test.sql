@@ -23,8 +23,10 @@ VALUES (9001, 'Kwame Owusu', 'test.kwame@example.com', '0201234567'),
        (9003, 'Akosua Mensah', 'test.akosua@example.com', '0244000111');
 INSERT INTO staff (staff_id, full_name, role) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Esi', 'front desk');
-INSERT INTO member_note (note_id, member_id, note, written_by_staff_id) OVERRIDING SYSTEM VALUE
-VALUES (9001, 9003, 'Knee injury, avoid high-impact moves', 9001);
+-- Every change below is made in Esi's name, as db/04_history_rules.sql requires.
+SET LOCAL akoma.staff_id = '9001';
+INSERT INTO member_note (note_id, member_id, note) OVERRIDING SYSTEM VALUE
+VALUES (9001, 9003, 'Knee injury, avoid high-impact moves');
 INSERT INTO plan (plan_id, code, billing) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'TEST_MONTHLY', 'per month');
 INSERT INTO plan_price (plan_id, valid_from, price_ghs)
@@ -161,15 +163,15 @@ SELECT pg_temp.expect_refused('note about a member who does not exist',
     $$INSERT INTO member_note (member_id, note) VALUES (9999, 'Prefers morning classes')$$,
     '23503', 'member_note_member_fk');
 SELECT pg_temp.expect_refused('note written by staff who do not exist',
-    $$INSERT INTO member_note (member_id, note, written_by_staff_id)
-      VALUES (9003, 'Prefers morning classes', 9999)$$,
+    $$SET LOCAL akoma.staff_id = '9999';
+      INSERT INTO member_note (member_id, note) VALUES (9003, 'Prefers morning classes')$$,
     '23503', 'member_note_written_by_fk');
 SELECT pg_temp.expect_refused('deleting a member who has notes',
     $$DELETE FROM member WHERE member_id = 9003$$,
     '23503', 'member_note_member_fk');
 SELECT pg_temp.expect_accepted('a second note beside the first',
-    $$INSERT INTO member_note (member_id, note, written_by_staff_id)
-      VALUES (9003, 'Knee healed, cleared for HIIT', 9001)$$);
+    $$INSERT INTO member_note (member_id, note)
+      VALUES (9003, 'Knee healed, cleared for HIIT')$$);
 SELECT pg_temp.expect_true('both notes are kept',
     $$SELECT count(*) = 2 FROM member_note WHERE member_id = 9003$$);
 SELECT pg_temp.expect_true('a new note gets written_at filled in',
