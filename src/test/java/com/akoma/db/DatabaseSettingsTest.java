@@ -42,8 +42,11 @@ class DatabaseSettingsTest {
 
     @Test
     void refusesABlankPassword() {
-        assertThrows(IllegalStateException.class,
+        IllegalStateException refusal = assertThrows(IllegalStateException.class,
                 () -> DatabaseSettings.fromEnvironment(Map.of("AKOMA_DB_PASSWORD", "  ")));
+
+        assertTrue(refusal.getMessage().contains("AKOMA_DB_PASSWORD"),
+                "the message names the variable to set");
     }
 
     @Test

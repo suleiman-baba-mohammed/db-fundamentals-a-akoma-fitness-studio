@@ -58,10 +58,14 @@ class TransactionsTest {
 
     @Test
     void undoesTheWorkWhenItFails() {
-        assertThrows(IllegalStateException.class, () -> transactions.asStaff(ESI, connection -> {
-            insertTestStaff(connection);
-            throw new IllegalStateException("fails after the insert");
-        }));
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> transactions.asStaff(ESI, connection -> {
+                    insertTestStaff(connection);
+                    throw new IllegalStateException("fails after the insert");
+                }));
+
+        // The work's own exception reaches the caller unchanged.
+        assertEquals("fails after the insert", failure.getMessage());
 
         assertEquals(0, countTestStaff());
     }
@@ -100,12 +104,14 @@ class TransactionsTest {
     void doesNotRetryAnyOtherFailure() {
         AtomicInteger attempts = new AtomicInteger();
 
-        assertThrows(DataAccessException.class, () -> transactions.asStaff(ESI, connection -> {
-            attempts.incrementAndGet();
-            throw new SQLException("simulated full class", "23514");
-        }));
+        DataAccessException failure = assertThrows(DataAccessException.class,
+                () -> transactions.asStaff(ESI, connection -> {
+                    attempts.incrementAndGet();
+                    throw new SQLException("simulated full class", "23514");
+                }));
 
         assertEquals(1, attempts.get());
+        assertEquals("23514", ((SQLException) failure.getCause()).getSQLState());
     }
 
     @Test

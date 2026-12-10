@@ -1,6 +1,7 @@
 package com.akoma.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,16 +70,19 @@ class JdbcBookingDaoTest {
         bookings.create(connection, ABENA, twoPlaceYoga);
         bookings.create(connection, AKOSUA, twoPlaceYoga);
 
-        assertThrows(ClassFullException.class,
+        ClassFullException refusal = assertThrows(ClassFullException.class,
                 () -> bookings.create(connection, KWAME, twoPlaceYoga));
+        assertEquals("Class session " + twoPlaceYoga + " is full.", refusal.getMessage());
     }
 
     @Test
     void refusesASecondBookingForTheSameClass() throws SQLException {
         bookings.create(connection, KWAME, laterSpin);
 
-        assertThrows(AlreadyBookedException.class,
+        AlreadyBookedException refusal = assertThrows(AlreadyBookedException.class,
                 () -> bookings.create(connection, KWAME, laterSpin));
+        assertEquals("The member is already booked for class session " + laterSpin + ".",
+                refusal.getMessage());
     }
 
     @Test
@@ -97,20 +101,28 @@ class JdbcBookingDaoTest {
     void refusesToBookAMemberWhoHasLeft() throws SQLException {
         new JdbcMemberDao().delete(connection, KWAME);
 
-        assertThrows(MemberHasLeftException.class,
+        MemberHasLeftException refusal = assertThrows(MemberHasLeftException.class,
                 () -> bookings.create(connection, KWAME, laterSpin));
+        assertEquals("Member " + KWAME + " had left the studio by the day of that class.",
+                refusal.getMessage());
     }
 
     @Test
     void refusesToBookAMemberWhoDoesNotExist() {
-        assertThrows(MemberNotFoundException.class,
+        MemberNotFoundException refusal = assertThrows(MemberNotFoundException.class,
                 () -> bookings.create(connection, NO_SUCH_ID, laterSpin));
+        assertEquals("There is no member number " + NO_SUCH_ID + ".", refusal.getMessage());
+        // The database's own refusal stays attached, for whoever reads the log.
+        assertInstanceOf(SQLException.class, refusal.getCause());
     }
 
     @Test
     void refusesToBookAClassThatDoesNotExist() {
-        assertThrows(ClassSessionNotFoundException.class,
+        ClassSessionNotFoundException refusal = assertThrows(
+                ClassSessionNotFoundException.class,
                 () -> bookings.create(connection, KWAME, NO_SUCH_ID));
+        assertEquals("There is no class session number " + NO_SUCH_ID + ".",
+                refusal.getMessage());
     }
 
     @Test
@@ -160,8 +172,9 @@ class JdbcBookingDaoTest {
         bookings.create(connection, AKOSUA, twoPlaceYoga);
         Booking kwame = bookings.create(connection, KWAME, laterSpin);
 
-        assertThrows(ClassFullException.class,
+        ClassFullException refusal = assertThrows(ClassFullException.class,
                 () -> bookings.moveToSession(connection, kwame.id(), twoPlaceYoga));
+        assertEquals("Class session " + twoPlaceYoga + " is full.", refusal.getMessage());
     }
 
     @Test
@@ -169,14 +182,18 @@ class JdbcBookingDaoTest {
         Booking booking = bookings.cancel(connection,
                 bookings.create(connection, KWAME, twoPlaceYoga).id());
 
-        assertThrows(BookingCancelledException.class,
+        BookingCancelledException refusal = assertThrows(BookingCancelledException.class,
                 () -> bookings.moveToSession(connection, booking.id(), laterSpin));
+        assertEquals("Booking " + booking.id()
+                + " is cancelled and cannot be moved; book the class instead.",
+                refusal.getMessage());
     }
 
     @Test
     void refusesToMoveABookingThatDoesNotExist() {
-        assertThrows(BookingNotFoundException.class,
+        BookingNotFoundException refusal = assertThrows(BookingNotFoundException.class,
                 () -> bookings.moveToSession(connection, NO_SUCH_ID, laterSpin));
+        assertEquals("There is no booking number " + NO_SUCH_ID + ".", refusal.getMessage());
     }
 
     @Test
@@ -202,7 +219,8 @@ class JdbcBookingDaoTest {
 
     @Test
     void refusesToCancelABookingThatDoesNotExist() {
-        assertThrows(BookingNotFoundException.class,
+        BookingNotFoundException refusal = assertThrows(BookingNotFoundException.class,
                 () -> bookings.cancel(connection, NO_SUCH_ID));
+        assertEquals("There is no booking number " + NO_SUCH_ID + ".", refusal.getMessage());
     }
 }

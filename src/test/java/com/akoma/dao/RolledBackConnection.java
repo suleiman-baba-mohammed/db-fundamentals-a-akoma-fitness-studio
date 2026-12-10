@@ -24,10 +24,21 @@ final class RolledBackConnection implements AutoCloseable {
     RolledBackConnection() throws SQLException {
         connection = new DriverManagerConnectionSource(
                 DatabaseSettings.fromEnvironment(System.getenv())).open();
-        connection.setAutoCommit(false);
-        StaffBadge.pin(connection, new StaffId(queryOne(
-                "INSERT INTO staff (full_name, role) VALUES (?, ?) RETURNING staff_id",
-                Integer.class, "DAO test staff", "front desk")));
+        try {
+            connection.setAutoCommit(false);
+            StaffBadge.pin(connection, new StaffId(queryOne(
+                    "INSERT INTO staff (full_name, role) VALUES (?, ?) RETURNING staff_id",
+                    Integer.class, "DAO test staff", "front desk")));
+        } catch (SQLException | RuntimeException failure) {
+            // The test never receives this object, so it cannot close the connection:
+            // it is closed here, and the first failure is the one reported.
+            try {
+                connection.close();
+            } catch (SQLException closing) {
+                failure.addSuppressed(closing);
+            }
+            throw failure;
+        }
     }
 
     Connection connection() {
