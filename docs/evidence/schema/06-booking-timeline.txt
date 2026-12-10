@@ -1,0 +1,63 @@
+Commands, run from the repository root with AKOMA_DB_PASSWORD set:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/06_booking_timeline_test.sql
+  psql -h localhost -p 5433 -U postgres -d akoma -f db/queries/booking_timeline.sql
+  mvn -q -B -o compile exec:java
+  psql ... -v history_email=<the demo's Adwoa> -f db/queries/business_questions.sql   (question 4 only shown)
+  psql ... -v email=<the demo's Adwoa> -f db/queries/booking_timeline.sql
+Code: on top of commit b6d3777, uncommitted: db/build.sql blob 65bf8f9d0b41a2c4cd8915b80e4bc7f6cd1a48d9, db/06_booking_timeline.sql blob c74069aaec284a7b393f963f918e8bce90674dbe, db/tests/06_booking_timeline_test.sql blob f97d8cb299b2e61b10049fd1316f18e44a658c33, db/queries/booking_timeline.sql blob 27a4194c4814b1089b16830f3a45c5cdc9791a08, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 17:26:20 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Exit codes: build 0, tests 0, Kwame's timeline 0, demo 0
+
+=== Tests ===
+the imported bookings
+PASS every booking appears, once, as booked
+PASS an imported booking has no invented time or author
+PASS Kwame's 10 bookings: 4 on PAY_AS_YOU_GO at 25, then 6 on MONTHLY at 200
+changes made since the load
+PASS Adwoa books Test Spin, moves to Test Yoga, cancels and books again: accepted
+PASS the four events, in order, with where the move came from
+PASS each names Esi, its time, and the plan and price that day
+an imported booking changed since the load
+PASS Kwame's imported HIIT booking is moved to Test Spin: accepted
+PASS it was booked for HIIT, with no time, then moved by Esi
+a refused booking
+PASS Kwame tries to book the full Test Yoga class: refused with 23514 booking_capacity
+PASS leaves nothing in the timeline
+ROLLBACK
+All booking timeline tests passed.
+
+=== Kwame Owusu's timeline (all imported, so no times or staff) ===
+ booking_id | happened_at | event  |  class   | class_starts_at_accra | moved_from_class | moved_from_starts_at_accra | recorded_by |     plan      | price_ghs 
+------------+-------------+--------+----------+-----------------------+------------------+----------------------------+-------------+---------------+-----------
+          2 |             | booked | HIIT     | 2025-02-03 07:00:00   |                  |                            |             | PAY_AS_YOU_GO |     25.00
+          6 |             | booked | Pilates  | 2025-02-04 12:00:00   |                  |                            |             | PAY_AS_YOU_GO |     25.00
+         12 |             | booked | Yoga     | 2025-02-05 18:00:00   |                  |                            |             | PAY_AS_YOU_GO |     25.00
+         87 |             | booked | Strength | 2025-02-07 12:00:00   |                  |                            |             | PAY_AS_YOU_GO |     25.00
+         26 |             | booked | Yoga     | 2025-02-10 12:00:00   |                  |                            |             | MONTHLY       |    200.00
+         40 |             | booked | Pilates  | 2025-02-14 18:00:00   |                  |                            |             | MONTHLY       |    200.00
+         48 |             | booked | Strength | 2025-02-17 18:00:00   |                  |                            |             | MONTHLY       |    200.00
+         51 |             | booked | HIIT     | 2025-02-18 07:00:00   |                  |                            |             | MONTHLY       |    200.00
+         69 |             | booked | Pilates  | 2025-02-24 07:00:00   |                  |                            |             | MONTHLY       |    200.00
+         74 |             | booked | Yoga     | 2025-02-25 12:00:00   |                  |                            |             | MONTHLY       |    200.00
+(10 rows)
+
+=== Before: question 4 for the demo's Adwoa shows only how her booking stands now ===
+4. A member's booking history, for a disputed charge.
+ booking_id | class |   starts_at_accra   |  status   |          booked_at           |         cancelled_at          | plan_on_date |  plan   |  billing  | price_ghs 
+------------+-------+---------------------+-----------+------------------------------+-------------------------------+--------------+---------+-----------+-----------
+         97 | Spin  | 2026-12-22 18:00:00 | cancelled | 2026-12-10 17:26:18.02985+00 | 2026-12-10 17:26:18.355861+00 | 2026-12-10   | MONTHLY | per month |    200.00
+(1 row)
+
+=== After: the timeline shows how it got there, and who did each step ===
+ booking_id |        happened_at         |   event   | class | class_starts_at_accra | moved_from_class | moved_from_starts_at_accra | recorded_by |  plan   | price_ghs 
+------------+----------------------------+-----------+-------+-----------------------+------------------+----------------------------+-------------+---------+-----------
+         97 | 2026-12-10 17:26:18.02985  | booked    | Yoga  | 2026-12-20 18:00:00   |                  |                            | Esi         | MONTHLY |    200.00
+         97 | 2026-12-10 17:26:18.237342 | moved     | Spin  | 2026-12-22 18:00:00   | Yoga             | 2026-12-20 18:00:00        | Esi         | MONTHLY |    200.00
+         97 | 2026-12-10 17:26:18.355861 | cancelled | Spin  | 2026-12-22 18:00:00   |                  |                            | Esi         | MONTHLY |    200.00
+(3 rows)

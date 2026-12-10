@@ -21,7 +21,7 @@ The problems the model has to solve are measured in
 | Which plan a member was on at any past date | `membership`: one row per period a member is on a plan; nothing is overwritten |
 | Who changed a price, and when | `plan_price`: one row per price, never updated, each naming who set it and when |
 | Who changed a booking, and when | `booking_audit`: one row per new booking and per change to one, with the old and new status and session, who and when |
-| A member's full booking history for a dispute | Bookings are cancelled, never deleted, so they stay in the history |
+| A member's full booking history for a dispute | Bookings are cancelled, never deleted, so they stay in the history; the view `booking_timeline` shows every booking, move and cancellation with who made it and the plan and price that day |
 | A member who leaves, and may come back | Leaving is a plan period on the plan LEFT; the member and their history stay (A18) |
 | Virtual classes are coming | A class session has a delivery mode; a virtual class is a new row, not a new table |
 | Free-form notes on members (injuries, preferences, goals) | `member_note`: one row per note, kept with when it was written and by whom, so a new note never overwrites an old one |
