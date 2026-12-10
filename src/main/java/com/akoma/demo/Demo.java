@@ -4,6 +4,7 @@ import com.akoma.dao.BookingDao;
 import com.akoma.dao.JdbcBookingDao;
 import com.akoma.dao.JdbcMemberDao;
 import com.akoma.dao.MemberDao;
+import com.akoma.db.DataAccessException;
 import com.akoma.db.DatabaseSettings;
 import com.akoma.db.DriverManagerConnectionSource;
 import com.akoma.db.StaffId;
@@ -15,6 +16,7 @@ import com.akoma.model.Member;
 import com.akoma.model.NewMember;
 import java.io.PrintStream;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -40,6 +42,8 @@ public final class Demo {
     private final PrintStream out;
     private final String runId;
     private final StaffId staff;
+    // The classes this run scheduled, by session number, as the desk would name them.
+    private final Map<Integer, String> classNames = new HashMap<>();
 
     Demo(Transactions transactions, MemberDao members, BookingDao bookings, PrintStream out,
          String runId, StaffId staff) {
@@ -52,12 +56,20 @@ public final class Demo {
     }
 
     public static void main(String[] args) {
-        Map<String, String> environment = System.getenv();
-        DatabaseSettings settings = DatabaseSettings.fromEnvironment(environment);
-        Transactions transactions = new Transactions(new DriverManagerConnectionSource(settings));
-        String runId = Long.toString(Instant.now().getEpochSecond());
-        new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(), System.out, runId,
-                staffFromEnvironment(environment)).run();
+        try {
+            Map<String, String> environment = System.getenv();
+            DatabaseSettings settings = DatabaseSettings.fromEnvironment(environment);
+            Transactions transactions =
+                    new Transactions(new DriverManagerConnectionSource(settings));
+            String runId = Long.toString(Instant.now().getEpochSecond());
+            new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(), System.out,
+                    runId, staffFromEnvironment(environment)).run();
+        } catch (IllegalStateException | DataAccessException failure) {
+            // A missing setting or an unreachable database: one line saying what to fix,
+            // not a stack trace, and an exit code a script can check.
+            System.err.println("The demo stopped: " + failure.getMessage());
+            System.exit(1);
+        }
     }
 
     /**
@@ -93,8 +105,10 @@ public final class Demo {
         step("2. The front desk puts a 2-place Yoga class and a Spin class on the timetable");
         int yoga = save(c -> DemoClasses.schedule(c, "Yoga", "Comfort A.", 10, 2));
         int spin = save(c -> DemoClasses.schedule(c, "Spin", "Daniel K.", 12, 12));
-        out.println("   Yoga is class " + yoga + " and Spin is class " + spin
-                + ", on each trainer's first free evening from 10 and 12 days ahead");
+        classNames.put(yoga, read(c -> DemoClasses.describe(c, yoga)));
+        classNames.put(spin, read(c -> DemoClasses.describe(c, spin)));
+        out.println("   " + className(yoga) + " and " + className(spin) + ":");
+        out.println("   each trainer's first free evening from 10 and 12 days ahead");
 
         step("3. Adwoa and Yaw book the Yoga class, then Afia tries to");
         Booking adwoaBooking = save(c -> bookings.create(c, adwoa.id(), yoga));
@@ -113,7 +127,8 @@ public final class Demo {
             return null;
         });
 
-        step("6. The front desk cancels Adwoa's Spin booking, then records her leaving from tomorrow");
+        step("6. The front desk cancels Adwoa's Spin booking,"
+                + " then records her leaving from tomorrow");
         showBooking(save(c -> bookings.cancel(c, adwoaBooking.id())));
         save(c -> {
             members.delete(c, adwoa.id());
@@ -161,12 +176,17 @@ public final class Demo {
         out.println(description);
     }
 
+    // The refusals name a class by its number, so the number is shown with the name.
+    private String className(int sessionId) {
+        return classNames.getOrDefault(sessionId, "class") + " (class " + sessionId + ")";
+    }
+
     private void showMember(Member member) {
         out.println("   Member " + member.id() + ": " + member.fullName() + ", " + member.email());
     }
 
     private void showBooking(Booking booking) {
-        out.println("   Booking " + booking.id() + ": class " + booking.sessionId() + ", "
+        out.println("   Booking " + booking.id() + ": " + className(booking.sessionId()) + ", "
                 + booking.status().databaseValue()
                 + booking.cancelledAt().map(at -> " at " + at).orElse(""));
     }

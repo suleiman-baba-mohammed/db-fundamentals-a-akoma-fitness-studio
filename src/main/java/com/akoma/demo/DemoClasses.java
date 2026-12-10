@@ -31,6 +31,13 @@ final class DemoClasses {
             GROUP BY ct.class_type_id, t.trainer_id
             RETURNING session_id
             """;
+    private static final String DESCRIBE = """
+            SELECT ct.name || ' on '
+                   || to_char(s.starts_at AT TIME ZONE 'Africa/Accra', 'YYYY-MM-DD "at" HH24:MI')
+            FROM class_session AS s
+            JOIN class_type AS ct USING (class_type_id)
+            WHERE s.session_id = ?
+            """;
 
     private DemoClasses() {
     }
@@ -53,6 +60,17 @@ final class DemoClasses {
                             "No class type " + classType + " or trainer " + trainer);
                 }
                 return created.getInt("session_id");
+            }
+        }
+    }
+
+    /** The class as the desk would say it, such as "Yoga on 2026-12-20 at 18:00" (Accra). */
+    static String describe(Connection connection, int sessionId) throws SQLException {
+        try (PreparedStatement select = connection.prepareStatement(DESCRIBE)) {
+            select.setInt(1, sessionId);
+            try (ResultSet row = select.executeQuery()) {
+                row.next();
+                return row.getString(1);
             }
         }
     }

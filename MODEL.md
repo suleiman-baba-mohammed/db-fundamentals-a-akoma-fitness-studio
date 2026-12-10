@@ -43,6 +43,7 @@ erDiagram
     STAFF |o--o{ PLAN_PRICE : sets
     BOOKING ||--o{ BOOKING_AUDIT : "is traced by"
     STAFF ||--o{ BOOKING_AUDIT : "is named in"
+    CLASS_SESSION ||--o{ BOOKING_AUDIT : "is the class in"
     MEMBER ||--o{ MEMBER_NOTE : "is described by"
     STAFF |o--o{ MEMBER_NOTE : writes
 ```
@@ -82,7 +83,7 @@ erDiagram
     PLAN {
         int plan_id PK
         text code UK "MONTHLY, CLASS_PACK, PAY_AS_YOU_GO, LEFT"
-        text billing "per month, per 10 classes, per class"
+        text billing "per month, per 10 classes, per class, not billed"
     }
     PLAN_PRICE {
         int plan_id PK, FK
@@ -134,8 +135,8 @@ erDiagram
         int booking_id FK
         text old_status "empty when the booking is new"
         text new_status
-        int old_session_id "empty when the booking is new"
-        int new_session_id
+        int old_session_id FK "empty when the booking is new"
+        int new_session_id FK
         datetime changed_at
         int changed_by_staff_id FK "required"
     }
@@ -158,6 +159,7 @@ erDiagram
     STAFF |o--o{ PLAN_PRICE : sets
     BOOKING ||--o{ BOOKING_AUDIT : "is traced by"
     STAFF ||--o{ BOOKING_AUDIT : "is named in"
+    CLASS_SESSION ||--o{ BOOKING_AUDIT : "is the class in"
     MEMBER ||--o{ MEMBER_NOTE : "is described by"
     STAFF |o--o{ MEMBER_NOTE : writes
 ```
@@ -283,7 +285,7 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
 - **Unclear:** question 4 asks for the plan the member was on "when he made" the booking,
   but the export has only the class time.
 - **Decision:** a booking records `booked_at`, filled automatically with the moment the
-  database stores it. The 95 imported bookings keep it empty (unknown). Question 4 uses
+  database stores it. The 93 imported bookings keep it empty (unknown). Question 4 uses
   the class start time where it is empty, and says so in its output.
 - **Why:** the class time is the latest moment a booking could have been made, so it is
   the best available answer, but storing it as the booking time would present a guess
@@ -337,6 +339,10 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
   booking (A9). A future booking is a plan to come, not a visit; counting it would hide a
   member who booked once far ahead and never came. With this rule Kojo Anane and Abena
   Osei, whose only class was on 2025-01-20, have stopped coming.
+- **Who can have stopped:** only a member on a plan by today. A member whose first plan
+  starts after today had not joined yet, and a member on the `LEFT` plan (A18) told the
+  studio they were going, so neither stopped quietly. The last class shown is the last
+  one up to today.
 
 ### A15. Are class packs counted down?
 - **Unclear:** CLASS_PACK is "180 per 10 classes". Yaw Antwi has 11 bookings, from

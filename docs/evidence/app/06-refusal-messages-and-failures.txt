@@ -1,0 +1,61 @@
+Commands, run from the repository root after db/build.sql:
+  AKOMA_DB_USER=postgres AKOMA_DB_PASSWORD=lab mvn -o -B test
+  mvn -o -q exec:java   (once with no AKOMA_DB_PASSWORD, once with AKOMA_DB_URL on a port with no database)
+  psql -h localhost -p 5433 -U postgres -d akoma   (the blank phone, with and without the new check)
+Code: on top of commit c619791, uncommitted: README.md blob f23714bc351fb0fb26d0416c7a0a45ef78540617, db/01_tables.sql blob 43a8dbbf76c1dc476327049428cd1cf88b8396f9, db/tests/01_tables_test.sql blob 0912862e2576c8ef71b8c23dde3cafbbaaa11618, src/main/java/com/akoma/dao/JdbcBookingDao.java blob 1df0e20c6adb30fdd1d6ff088954d335cb29da4f, src/main/java/com/akoma/dao/JdbcMemberDao.java blob a036d707f0dfe5b479c1e7fa0641aa3981f21e0e, src/main/java/com/akoma/dao/MemberDao.java blob 9905ffd57cdc5b650a4a00265f130c222bc8e53b, src/main/java/com/akoma/demo/Demo.java blob 969315f139d8edcaf36ed740ca91a22871b8fdd5, src/main/java/com/akoma/error/EmailAlreadyUsedException.java blob a2326a7b7bd9b628c15bdcd108caa6fa315da754, src/main/java/com/akoma/error/MemberNotFoundException.java blob d9d46affc60b0b0b099579fb88937293b26a9a1b, src/main/java/com/akoma/model/Member.java blob e3678db257c0664070c3e63c500d8dfef67ef851, src/test/java/com/akoma/dao/JdbcBookingDaoTest.java blob 5027d306d97a0a80fc65bbb08ed9272e8b991ffd, src/test/java/com/akoma/dao/JdbcMemberDaoTest.java blob db2115d616da56cd7238bc54a401775730088f1e, src/test/java/com/akoma/dao/RolledBackConnection.java blob 8840bddf522c63e5176ed37343f8829f77a696a4, src/test/java/com/akoma/db/DatabaseSettingsTest.java blob 1aa08d68191a58223e53e88505240b70957a365e, src/test/java/com/akoma/db/TransactionsTest.java blob cf0e7294aa7c0f6bdc3aeb0ee11f17bc41e8db81, src/test/java/com/akoma/model/MemberTest.java blob d6e36c3c9202128749de06372d5f2ed2ac08f569
+Date: 2026-12-10 22:55:42 +0000
+Java: openjdk version "25.0.5.0.2" 2026-10-22 LTS
+Maven: Apache Maven 3.9.16 (2bdd9fddda4b155ebf8000e807eb73fd829a51d5)
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+== Before, on commit c619791 (the lines the review pointed at):
+  src/main/java/com/akoma/dao/JdbcBookingDao.java:133:            case "booking_member_fk" -> new MemberNotFoundException(memberId);
+  src/main/java/com/akoma/dao/JdbcMemberDao.java:155:                throw new MemberNotFoundException(memberId);
+  src/main/java/com/akoma/error/EmailAlreadyUsedException.java:7:        super("Another member already uses the email " + email + ".", cause);
+  src/main/java/com/akoma/model/Member.java:6:public record Member(int id, String fullName, String email, String phone) {
+  Member had no toString of its own; printed with jshell against the old classes, it gives
+  every field:
+    Member[id=8, fullName=Kwame Owusu, email=kwame.o@example.com, phone=0201234567]
+  18 assertThrows calls checked only the exception's type, not what it says.
+  Demo.main let the exception out; run with no AKOMA_DB_PASSWORD, Maven reported it as:
+    [ERROR] Failed to execute goal org.codehaus.mojo:exec-maven-plugin:3.7.0:java (default-cli) on project akoma-fitness-studio: An exception occurred while executing the Java class. Set AKOMA_DB_PASSWORD to the database password before running. -> [Help 1]
+    [ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+    [ERROR] Re-run Maven using the -X switch to enable full debug logging.
+    [ERROR] For more information about the errors and possible solutions, please read the following articles:
+    [ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoExecutionException
+    exit 1
+  A phone of only spaces, without the new check (dropped inside a rolled-back transaction):
+    BEGIN
+    SET
+    ALTER TABLE
+    accepted, phone [   ]
+    INSERT 0 1
+    ROLLBACK
+
+== After
+  A phone of only spaces:
+    ERROR:  new row for relation "member" violates check constraint "member_phone_not_blank_ck"
+    DETAIL:  Failing row contains (28, Test, blank.phone@example.com,    ).
+
+  The demo with no AKOMA_DB_PASSWORD:
+    The demo stopped: Set AKOMA_DB_PASSWORD to the database password before running.
+    exit 1
+
+  The demo with no database at the address:
+    Akoma Fitness Studio front desk demo, run 1796943341, acting as staff member 1
+
+    1. The front desk signs up Adwoa, Yaw and Afia on MONTHLY
+    The demo stopped: Connection to localhost:5499 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.
+    exit 1
+
+  mvn test, exit code 0:
+    [INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.790 s -- in com.akoma.dao.JdbcBookingDaoTest
+    [INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.280 s -- in com.akoma.dao.JdbcMemberDaoTest
+    [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.akoma.db.DatabaseSettingsTest
+    [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.255 s -- in com.akoma.db.TransactionsTest
+    [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.akoma.demo.DemoTest
+    [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.akoma.model.MemberTest
+    [INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+    [INFO] BUILD SUCCESS

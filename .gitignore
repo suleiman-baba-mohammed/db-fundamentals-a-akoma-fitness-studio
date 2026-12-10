@@ -4,3 +4,7 @@
 .vscode/
 .DS_Store
 target/
+# Local settings, logs and IntelliJ module files: nothing here belongs to the project.
+.env
+*.log
+*.iml

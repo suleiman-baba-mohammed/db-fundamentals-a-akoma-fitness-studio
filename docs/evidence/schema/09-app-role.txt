@@ -1,0 +1,137 @@
+Commands, run from the repository root, with PGPASSWORD set to lab:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  psql -h localhost -p 5433 -U postgres  -d akoma -f <probe below>   (before: the user the application used)
+  psql -h localhost -p 5433 -U akoma_app -d akoma -f <probe below>   (after: the application's role)
+  psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/07_app_role_test.sql
+akoma_app's password was set to lab once, from the command line, because this run had no
+terminal to type into; the README's \password step does the same thing interactively.
+Code: commit 5941435, plus uncommitted: db/build.sql blob e15c6b83401dda5020bd2d0235843c6c3e0e8f65, db/02_capacity_rule.sql blob 83cf1c998372576214173fb263aafaf9827574e3, db/04_history_rules.sql blob 0ed4a3d3792ec73338776e4a23bbedbb42950604, db/07_app_role.sql blob 12c6f279084c4d74c5f204ebbf18201fdde2b4db, db/tests/07_app_role_test.sql blob 4d72c6b5cdac9212b2c2687a37b7ed1342059f62, src/main/java/com/akoma/db/DatabaseSettings.java blob a5dcd224d58ab41abf745a4e97db03c0e44f11cb
+Date: 2026-12-10 22:45:44 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+What it shows: signed in as postgres, which the application used until now, the capacity
+rule can be switched off two ways and a full class takes a ninth booking. Signed in as
+akoma_app, both ways are refused and the ninth booking is refused by the rule. Rolled back.
+
+Probe:
+  -- Signed in as the application's user, can the capacity rule be switched off? One transaction, rolled back.
+  \set ON_ERROR_STOP off
+  \set ON_ERROR_ROLLBACK on
+  BEGIN;
+  SELECT current_user AS signed_in_as, rolsuper AS is_superuser FROM pg_roles WHERE rolname = current_user;
+  SELECT set_config('akoma.staff_id', '1', true) AS staff_named;
+  \echo '--- Strength on 7 Feb 2025 is full'
+  SELECT s.session_id, s.capacity, count(*) FILTER (WHERE b.status = 'booked') AS booked
+  FROM class_session s JOIN class_type c USING (class_type_id) LEFT JOIN booking b USING (session_id)
+  WHERE c.name = 'Strength' AND s.starts_at::date = '2025-02-07' GROUP BY s.session_id, s.capacity;
+  \echo '--- 1. switch every trigger off for this session, then book a ninth member'
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO booking (member_id, session_id)
+  SELECT (SELECT min(member_id) FROM member m WHERE NOT EXISTS (SELECT FROM booking b WHERE b.member_id = m.member_id AND b.session_id = 6)), 6;
+  SET LOCAL session_replication_role = origin;
+  \echo '--- 2. or switch the capacity trigger off on the table'
+  ALTER TABLE booking DISABLE TRIGGER booking_capacity;
+  \echo '--- after'
+  SELECT s.session_id, s.capacity, count(*) FILTER (WHERE b.status = 'booked') AS booked
+  FROM class_session s LEFT JOIN booking b USING (session_id) WHERE s.session_id = 6 GROUP BY s.session_id, s.capacity;
+  ROLLBACK;
+
+Before (signed in as postgres):
+BEGIN
+ signed_in_as | is_superuser 
+--------------+--------------
+ postgres     | t
+(1 row)
+
+ staff_named 
+-------------
+ 1
+(1 row)
+
+--- Strength on 7 Feb 2025 is full
+ session_id | capacity | booked 
+------------+----------+--------
+          6 |        8 |      8
+(1 row)
+
+--- 1. switch every trigger off for this session, then book a ninth member
+SET
+INSERT 0 1
+SET
+--- 2. or switch the capacity trigger off on the table
+ALTER TABLE
+--- after
+ session_id | capacity | booked 
+------------+----------+--------
+          6 |        8 |      9
+(1 row)
+
+ROLLBACK
+
+After (signed in as akoma_app):
+BEGIN
+ signed_in_as | is_superuser 
+--------------+--------------
+ akoma_app    | f
+(1 row)
+
+ staff_named 
+-------------
+ 1
+(1 row)
+
+--- Strength on 7 Feb 2025 is full
+ session_id | capacity | booked 
+------------+----------+--------
+          6 |        8 |      8
+(1 row)
+
+--- 1. switch every trigger off for this session, then book a ninth member
+psql:bypass_probe.sql:12: ERROR:  permission denied to set parameter "session_replication_role"
+psql:bypass_probe.sql:14: ERROR:  class session 6 is full: 8 of 8 places taken
+CONTEXT:  PL/pgSQL function booking_enforce_capacity() line 35 at RAISE
+psql:bypass_probe.sql:15: ERROR:  permission denied to set parameter "session_replication_role"
+--- 2. or switch the capacity trigger off on the table
+psql:bypass_probe.sql:17: ERROR:  must be owner of table booking
+--- after
+ session_id | capacity | booked 
+------------+----------+--------
+          6 |        8 |      8
+(1 row)
+
+ROLLBACK
+
+db/tests/07_app_role_test.sql, exit code 0:
+  what the role is
+  PASS akoma_app signs in, and is not a superuser
+  PASS akoma_app owns no table, view or function
+  the front desk's work
+  PASS booking the last place: accepted
+  PASS the booking is audited, in Esi's name
+  PASS changing a member's phone: accepted
+  PASS adding a class session: accepted
+  every rule still applies
+  PASS booking a full class: refused with 23514 booking_capacity
+  removing or rewriting history
+  PASS deleting a booking: refused with 42501
+  PASS emptying the booking table: refused with 42501
+  PASS moving a booking to another member: refused with 42501
+  PASS writing an audit row itself: refused with 42501
+  PASS changing a price: refused with 42501
+  PASS adding a staff member: refused with 42501
+  PASS changing a class session's capacity: refused with 42501
+  switching a rule off
+  PASS turning off the capacity trigger: refused with 42501
+  PASS turning off every trigger for its session: refused with 42501
+
+Other runs on this code, same machine:
+  database and role dropped, then db/build.sql: exit 0; akoma_app exists, can log in, has no
+  password, and signing in as it fails until one is set; after a second build it still signs in
+  db/tests/0*_test.sql: 37, 16, 17, 61, 14, 10, 16 PASS, every exit code 0; both check files exit 0
+  db/tests/capacity_race.sh: capacity held 3 times, control run overbooked, exit 0
+  AKOMA_DB_USER=postgres mvn -o test: Tests run: 45, Failures: 0, Errors: 0, Skipped: 0
+  mvn -o test with AKOMA_DB_USER unset (so signed in as akoma_app): refused, permission denied for table staff
+  mvn -o -q compile exec:java (as akoma_app): exit 0, every step named staff member 1

@@ -2,6 +2,7 @@ package com.akoma.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,8 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs against the studio's database as loaded by db/build.sql and needs
- * AKOMA_DB_PASSWORD set. Every test is rolled back.
+ * Runs against the studio's database as loaded by db/build.sql, signed in as its owner
+ * (see RolledBackConnection). Every test is rolled back.
  */
 class JdbcMemberDaoTest {
 
@@ -61,14 +62,19 @@ class JdbcMemberDaoTest {
 
     @Test
     void refusesAnEmailAnotherMemberUses() {
-        assertThrows(EmailAlreadyUsedException.class, () -> members.create(connection,
-                new NewMember("Kwame Owusu", "KWAME.O@example.com", "0201234567", "MONTHLY")));
+        EmailAlreadyUsedException refusal = assertThrows(EmailAlreadyUsedException.class,
+                () -> members.create(connection, new NewMember(
+                        "Kwame Owusu", "KWAME.O@example.com", "0201234567", "MONTHLY")));
+        // The email is left out of the message, which may be logged.
+        assertEquals("Another member already uses this email.", refusal.getMessage());
     }
 
     @Test
     void refusesAPlanThatDoesNotExist() {
-        assertThrows(UnknownPlanException.class, () -> members.create(connection,
-                new NewMember("Adwoa Mensah", "adwoa.m@example.com", "0240000009", "GOLD")));
+        UnknownPlanException refusal = assertThrows(UnknownPlanException.class,
+                () -> members.create(connection, new NewMember(
+                        "Adwoa Mensah", "adwoa.m@example.com", "0240000009", "GOLD")));
+        assertEquals("There is no plan called GOLD.", refusal.getMessage());
     }
 
     @Test
@@ -113,14 +119,18 @@ class JdbcMemberDaoTest {
     void refusesToGiveAMemberAnotherMembersEmail() throws SQLException {
         Member kwame = members.findById(connection, KWAME).orElseThrow();
 
-        assertThrows(EmailAlreadyUsedException.class, () -> members.update(connection,
-                kwame.withDetails(kwame.fullName(), "efua.s@example.com", kwame.phone())));
+        EmailAlreadyUsedException refusal = assertThrows(EmailAlreadyUsedException.class,
+                () -> members.update(connection,
+                        kwame.withDetails(kwame.fullName(), "efua.s@example.com", kwame.phone())));
+        assertEquals("Another member already uses this email.", refusal.getMessage());
     }
 
     @Test
     void refusesToUpdateAMemberWhoDoesNotExist() {
-        assertThrows(MemberNotFoundException.class, () -> members.update(connection,
-                new Member(NO_SUCH_MEMBER, "Nobody", "nobody@example.com", "0200000000")));
+        MemberNotFoundException refusal = assertThrows(MemberNotFoundException.class,
+                () -> members.update(connection,
+                        new Member(NO_SUCH_MEMBER, "Nobody", "nobody@example.com", "0200000000")));
+        assertEquals("There is no member number " + NO_SUCH_MEMBER + ".", refusal.getMessage());
     }
 
     @Test
@@ -155,13 +165,19 @@ class JdbcMemberDaoTest {
         database.queryOne("INSERT INTO booking (member_id, session_id) VALUES (?, ?) RETURNING 1",
                 Integer.class, KWAME, session);
 
-        assertThrows(MemberStillBookedException.class, () -> members.delete(connection, KWAME));
+        MemberStillBookedException refusal = assertThrows(MemberStillBookedException.class,
+                () -> members.delete(connection, KWAME));
+        assertEquals("Member " + KWAME + " is still booked for a class still to come;"
+                + " cancel those bookings before they leave.", refusal.getMessage());
     }
 
     @Test
     void refusesToDeleteAMemberWhoDoesNotExist() {
-        assertThrows(MemberNotFoundException.class,
+        MemberNotFoundException refusal = assertThrows(MemberNotFoundException.class,
                 () -> members.delete(connection, NO_SUCH_MEMBER));
+        assertEquals("There is no member number " + NO_SUCH_MEMBER + ".", refusal.getMessage());
+        // The database's own refusal stays attached, for whoever reads the log.
+        assertInstanceOf(SQLException.class, refusal.getCause());
     }
 
     private int countPlanPeriods(int memberId) throws SQLException {

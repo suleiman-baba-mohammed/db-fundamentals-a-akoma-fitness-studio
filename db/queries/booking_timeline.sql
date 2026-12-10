@@ -5,7 +5,9 @@
 -- Run from the repository root, after db/build.sql; the member defaults to Kwame Owusu:
 --   psql -h localhost -p 5433 -U postgres -d akoma -f db/queries/booking_timeline.sql
 --   psql ... -v email=yaa.b@example.com -f db/queries/booking_timeline.sql
--- psql passes :'email' to the server as a quoted literal, never as SQL text.
+-- The email is a bind parameter ($1), sent by \bind apart from the SQL text, as the
+-- Java code does with ?, so it can never become part of the query. \bind needs psql 16
+-- or later.
 
 \set ON_ERROR_STOP on
 
@@ -27,5 +29,6 @@ SELECT booking_id,
        plan,
        price_ghs
 FROM booking_timeline
-WHERE member_email = lower(:'email')
-ORDER BY happened_at NULLS FIRST, class_starts_at_accra, audit_id;
+WHERE member_email = lower($1::text)
+ORDER BY happened_at NULLS FIRST, class_starts_at_accra, audit_id
+\bind :email \g

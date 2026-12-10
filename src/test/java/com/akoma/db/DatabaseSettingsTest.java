@@ -16,7 +16,7 @@ class DatabaseSettingsTest {
                 Map.of("AKOMA_DB_PASSWORD", "secret"));
 
         assertEquals("jdbc:postgresql://localhost:5433/akoma", settings.url());
-        assertEquals("postgres", settings.user());
+        assertEquals("akoma_app", settings.user());
         assertEquals("secret", settings.password());
     }
 
@@ -42,8 +42,11 @@ class DatabaseSettingsTest {
 
     @Test
     void refusesABlankPassword() {
-        assertThrows(IllegalStateException.class,
+        IllegalStateException refusal = assertThrows(IllegalStateException.class,
                 () -> DatabaseSettings.fromEnvironment(Map.of("AKOMA_DB_PASSWORD", "  ")));
+
+        assertTrue(refusal.getMessage().contains("AKOMA_DB_PASSWORD"),
+                "the message names the variable to set");
     }
 
     @Test

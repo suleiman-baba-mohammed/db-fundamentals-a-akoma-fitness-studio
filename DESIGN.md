@@ -41,7 +41,10 @@ disappears". So nothing that a charge or a dispute depends on is ever updated in
 | A booking | Cancelled or moved, never deleted; every change is copied to `booking_audit` |
 | A member leaving | A plan period on the plan `LEFT` (A18); the member and their history stay |
 
-These tables are insert-only: updates, deletes and `TRUNCATE` are refused by triggers.
+`plan`, `plan_price`, `membership`, `member_note` and `booking_audit` are insert-only:
+updates and deletes are refused by triggers, and so is `TRUNCATE` (for `plan`, by the
+foreign keys that point at it). A booking is never deleted, and a class session that has
+started is never changed or removed.
 Each new row names the staff member who made it, so a dispute can be traced to a person.
 A new price or plan period cannot start before today, so the past cannot be rewritten
 by adding a backdated row. Evidence: `docs/evidence/schema/04-history-rules.txt`.
@@ -51,15 +54,15 @@ by adding a backdated row. Evidence: `docs/evidence/schema/04-history-rules.txt`
 "A class can never be booked past its capacity" cannot be a `CHECK` constraint, because
 it compares one booking with all the others in the class. It is a trigger
 (`db/02_capacity_rule.sql`) that counts the standing bookings before accepting a new,
-moved or restored one. Counting alone is not enough when two desks book the last place at the same
-moment: both count one free place. The trigger therefore first writes the session's
-row, which makes the second booking wait for the first and then count again.
+moved or restored one. Counting alone is not enough when two desks book the last place
+at the same moment: both count one free place. The trigger therefore first writes the
+session's row, which makes the second booking wait for the first and then count again.
 
 `db/tests/capacity_race.sh` runs that race between two connections. Under READ
 COMMITTED, REPEATABLE READ and SERIALIZABLE, the class keeps one booking. A control run,
 with a trigger that only counts, ends with two bookings in a one-place class, which shows
-the test would catch an overbooking. Evidence: `docs/evidence/schema/02-capacity-race-before.txt`
-and `02-capacity-race-after.txt`. The session in the export that was already overbooked
+the test would catch an overbooking. Evidence:
+`docs/evidence/schema/02-capacity-race-before.txt` and `02-capacity-race-after.txt`. The session in the export that was already overbooked
 (booking 94) is refused when the data is loaded (A12).
 
 ### Every foreign key refuses deletion
@@ -77,9 +80,9 @@ booking, note) has a generated number as its key, so names and emails can be cor
 without changing the rows that point at them. A price and a plan period are keyed by
 what they belong to and the date they start (`plan_id, valid_from` and
 `member_id, valid_from`), which also makes two prices or plans starting the same day
-impossible. The natural rules are kept as unique constraints: one member per email (stored in lower case, so `KWAME.O@` and `kwame.o@`
-are one member, A11), one plan per code, one booking per member per class, and one class
-at a time for each trainer.
+impossible. The natural rules are kept as unique constraints: one member per email
+(stored in lower case, so `KWAME.O@` and `kwame.o@` are one member, A11), one plan per
+code, one booking per member per class, and one class at a time for each trainer.
 
 ## 2. How the schema takes on virtual classes without a rebuild
 
@@ -131,6 +134,10 @@ those. The reasons, for this studio:
    structure (an injury with a body part and a date it was cleared), a `jsonb` column on
    `member_note` holds that, and can be searched and indexed, without leaving the
    database.
+
+6. **A note can hold health details, such as an injury.** In one database the same
+   grants that guard members decide who can read notes (`db/07_app_role.sql`); a second
+   store would need its own access rules, kept in step.
 
 What would change this recommendation: notes that grow into large documents or files
 (scans, videos), or a separate product reading them at a scale the studio database
@@ -194,6 +201,12 @@ Evidence: `docs/evidence/app/`.
 | Deleting a member records them leaving from tomorrow | Their history is never lost (A18) |
 | The demo acts as Esi unless `AKOMA_STAFF_ID` names another staff member | Every change must name a real staff member; a database with different staff can still run it |
 | Booking a class the member had cancelled gives the same booking back | One booking per member per class, with its history (A6) |
+| The application signs in as `akoma_app`, not the `postgres` superuser; its password is set once with `\password` | A superuser can switch every rule off, the capacity rule included; `akoma_app` can do the front desk's work and nothing more ([evidence](docs/evidence/schema/09-app-role.txt)) |
+| A class session that has started, and every plan, can no longer be changed or removed, and a cancellation keeps its time | Questions 1, 2, 4 and 5 are read from them, so a change rewrote the past with no trace ([evidence](docs/evidence/schema/08-session-and-plan-history.txt)) |
+| The query files send their values as bind parameters (`\bind`), so they need psql 16 or later | A value pasted into the SQL text could change the query; a bind parameter never can ([evidence](docs/evidence/queries/bind-parameters.txt)) |
+| Question 3 counts only members on a plan by the day asked, and not those who have left; the last class shown is the last one up to that day | A member who had not joined yet, or who told the studio they were going, did not stop quietly (A14, [evidence](docs/evidence/queries/question-3-who-can-stop.txt)) |
+| A member's phone may not be only spaces | The desk must be able to reach every member ([evidence](docs/evidence/app/06-refusal-messages-and-failures.txt)) |
+| A refusal's message leaves the member's email out, and a `Member` prints only its number | Messages and printed objects can reach a log, where contact details do not belong |
 
 The full list of changes to the loaded data is in MODEL.md, section 5.
 
@@ -217,3 +230,18 @@ exists.
    left in an existing database stays there until it is dropped by hand.
 6. **The demo's rows stay.** The demo commits its work as Esi, and nothing it saves can
    be deleted; `db/build.sql` returns the database to the seed.
+7. **A session can still be added with a time that has passed.** A class that ran while
+   the system was down must still be recordable, and it is a new row, not a change to an
+   old one; only moving an existing session into the past is refused.
+8. **Trainer and class-type names can be corrected.** A name is a label behind an id,
+   like a member's details (A19): fixing a misspelt name changes how the past reads,
+   not who taught a class or which class ran.
+9. **The staff member behind a change is named, not proven.** Each transaction names
+   its staff member with `akoma.staff_id`, and the database refuses a change with no
+   name or an unknown one, but it cannot tell whether the person at the keyboard is the
+   one named: the front desk has no sign-in of its own. With one, each staff member
+   would get their own database role, and the name would come from the role.
+10. **A trainer can be given two classes that overlap.** The same trainer cannot start
+    two classes at the same moment (`class_session_trainer_start_uk`), but no class
+    length is recorded, so a 07:00 class and a 07:30 class are both accepted. Storing a
+    length per class type would let an exclusion constraint refuse the overlap.

@@ -14,8 +14,10 @@ public record DatabaseSettings(String url, String user, String password) {
     static final String PASSWORD_VARIABLE = "AKOMA_DB_PASSWORD";
 
     // The defaults match the database the README sets up; only the password has none.
+    // The default user is the application's own role, which cannot switch a rule off
+    // or remove history (db/07_app_role.sql).
     static final String DEFAULT_URL = "jdbc:postgresql://localhost:5433/akoma";
-    static final String DEFAULT_USER = "postgres";
+    static final String DEFAULT_USER = "akoma_app";
 
     public DatabaseSettings {
         Objects.requireNonNull(url, "url");

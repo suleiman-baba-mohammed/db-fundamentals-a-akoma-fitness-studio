@@ -1,0 +1,88 @@
+Command, run from the repository root:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql   (the seed, before the demo)
+  mvn -o -q compile exec:java   (the front desk demo, run once on the seeded database)
+  psql -h localhost -p 5433 -U postgres -d akoma [-v today=2026-12-31] -f db/queries/business_questions.sql
+  before: commit 73b775b; after: commit 73b775b, plus uncommitted: db/queries/business_questions.sql blob fab495d84ad8de21274ebed91730685179b8d093, db/tests/05_business_questions_check.sql blob 2e2830e81aa74971b359a3ba6c788fbc7b8d6066
+Date: 2026-12-10 22:49:59 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+What it shows: question 3 asks who has quietly stopped coming as of a day. Before, on a database
+where the demo had run, it listed members who joined in 2026 (they did not exist on 2025-02-28),
+Adwoa, who had formally left, and classes after 'today' as a last class. After, only members on a
+plan by that day and not on LEFT are counted, and the last class is the last one up to that day.
+On the seed alone the answer is unchanged: Abena Osei and Kojo Anane (see below).
+
+Before (demo run once, question 3 only; first today = 2025-02-28, then 2026-12-31):
+== 
+3. Which members have quietly stopped coming?
+  full_name   |               email               |   phone    |  last_class_accra   
+--------------+-----------------------------------+------------+---------------------
+ Adwoa Mensah | demo.adwoa.1796942936@example.com | 0240000000 | 
+ Abena Osei   | abena.o@example.com               | 0209990003 | 2025-01-20 07:00:00
+ Kojo Anane   | kojo.a@example.com                | 0201110002 | 2025-01-20 07:00:00
+ Afia Owusu   | demo.afia.1796942936@example.com  | 0240000000 | 2026-12-20 18:00:00
+ Yaw Darko    | demo.yaw.1796942936@example.com   | 0240000000 | 2026-12-20 18:00:00
+(5 rows)
+
+4. A member's booking history, for a disputed charge.
+== -v today=2026-12-31
+3. Which members have quietly stopped coming?
+   full_name   |               email               |   phone    |  last_class_accra   
+---------------+-----------------------------------+------------+---------------------
+ Adwoa Mensah  | demo.adwoa.1796942936@example.com | 0240000000 | 
+ Abena Osei    | abena.o@example.com               | 0209990003 | 2025-01-20 07:00:00
+ Kojo Anane    | kojo.a@example.com                | 0201110002 | 2025-01-20 07:00:00
+ Ama Darko     | ama.d@example.com                 | 0244332211 | 2025-02-25 12:00:00
+ Esi Quaye     | esi.q@example.com                 | 0244880007 | 2025-02-25 12:00:00
+ Kwame Owusu   | kwame.o@example.com               | 0201234567 | 2025-02-25 12:00:00
+ Kofi Adjei    | kofi.a@example.com                | 0559911223 | 2025-02-26 18:00:00
+ Akosua Mensah | akosua.m@example.com              | 0244000111 | 2025-02-27 07:00:00
+ Efua Sarpong  | efua.s@example.com                | 0246677889 | 2025-02-27 07:00:00
+ Nana Asante   | nana.a@example.com                | 0277001122 | 2025-02-27 07:00:00
+ Yaa Boateng   | yaa.b@example.com                 | 0209988776 | 2025-02-27 07:00:00
+ Yaw Antwi     | yaw.a@example.com                 | 0208765432 | 2025-02-27 07:00:00
+(12 rows)
+
+4. A member's booking history, for a disputed charge.
+
+After (same database):
+== 
+3. Which members have quietly stopped coming?
+ full_name  |        email        |   phone    |  last_class_accra   
+------------+---------------------+------------+---------------------
+ Abena Osei | abena.o@example.com | 0209990003 | 2025-01-20 07:00:00
+ Kojo Anane | kojo.a@example.com  | 0201110002 | 2025-01-20 07:00:00
+(2 rows)
+
+4. A member's booking history, for a disputed charge.
+== -v today=2026-12-31
+3. Which members have quietly stopped coming?
+   full_name   |        email         |   phone    |  last_class_accra   
+---------------+----------------------+------------+---------------------
+ Abena Osei    | abena.o@example.com  | 0209990003 | 2025-01-20 07:00:00
+ Kojo Anane    | kojo.a@example.com   | 0201110002 | 2025-01-20 07:00:00
+ Ama Darko     | ama.d@example.com    | 0244332211 | 2025-02-25 12:00:00
+ Esi Quaye     | esi.q@example.com    | 0244880007 | 2025-02-25 12:00:00
+ Kwame Owusu   | kwame.o@example.com  | 0201234567 | 2025-02-25 12:00:00
+ Kofi Adjei    | kofi.a@example.com   | 0559911223 | 2025-02-26 18:00:00
+ Akosua Mensah | akosua.m@example.com | 0244000111 | 2025-02-27 07:00:00
+ Efua Sarpong  | efua.s@example.com   | 0246677889 | 2025-02-27 07:00:00
+ Nana Asante   | nana.a@example.com   | 0277001122 | 2025-02-27 07:00:00
+ Yaa Boateng   | yaa.b@example.com    | 0209988776 | 2025-02-27 07:00:00
+ Yaw Antwi     | yaw.a@example.com    | 0208765432 | 2025-02-27 07:00:00
+(11 rows)
+
+4. A member's booking history, for a disputed charge.
+
+After, on the seed alone (db/build.sql, no demo), exit code 0, question 3:
+3. Which members have quietly stopped coming?
+ full_name  |        email        |   phone    |  last_class_accra   
+------------+---------------------+------------+---------------------
+ Abena Osei | abena.o@example.com | 0209990003 | 2025-01-20 07:00:00
+ Kojo Anane | kojo.a@example.com  | 0201110002 | 2025-01-20 07:00:00
+(2 rows)
+
+4. A member's booking history, for a disputed charge.

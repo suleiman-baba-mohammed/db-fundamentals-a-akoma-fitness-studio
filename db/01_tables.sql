@@ -13,6 +13,8 @@ CREATE TABLE member (
     phone     text    NOT NULL,
     CONSTRAINT member_pk PRIMARY KEY (member_id),
     CONSTRAINT member_full_name_not_blank_ck CHECK (btrim(full_name) <> ''),
+    -- The desk must be able to reach a member, so a phone of only spaces is refused.
+    CONSTRAINT member_phone_not_blank_ck CHECK (btrim(phone) <> ''),
     -- Lower case only, so KWAME.O@ and kwame.o@ cannot become two members.
     CONSTRAINT member_email_lower_case_ck CHECK (email = lower(email)),
     CONSTRAINT member_email_shape_ck CHECK (email LIKE '_%@_%'),

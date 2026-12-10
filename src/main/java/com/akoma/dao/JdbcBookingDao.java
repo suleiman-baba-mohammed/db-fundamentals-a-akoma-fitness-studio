@@ -72,7 +72,8 @@ public final class JdbcBookingDao implements BookingDao {
     @Override
     public Booking create(Connection connection, int memberId, int sessionId) throws SQLException {
         try {
-            Optional<Booking> rebooked = changeOne(connection, REBOOK_CANCELLED, memberId, sessionId);
+            Optional<Booking> rebooked =
+                    changeOne(connection, REBOOK_CANCELLED, memberId, sessionId);
             if (rebooked.isPresent()) {
                 return rebooked.get();
             }
@@ -130,7 +131,7 @@ public final class JdbcBookingDao implements BookingDao {
             case "booking_capacity" -> new ClassFullException(sessionId, failure);
             case "booking_member_session_uk" -> new AlreadyBookedException(sessionId, failure);
             case "booking_member_not_left" -> new MemberHasLeftException(memberId, failure);
-            case "booking_member_fk" -> new MemberNotFoundException(memberId);
+            case "booking_member_fk" -> new MemberNotFoundException(memberId, failure);
             case "booking_session_fk" -> new ClassSessionNotFoundException(sessionId, failure);
             default -> null;
         });

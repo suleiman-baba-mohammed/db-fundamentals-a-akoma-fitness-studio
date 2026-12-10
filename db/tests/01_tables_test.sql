@@ -63,6 +63,10 @@ SELECT pg_temp.expect_refused('blank name',
     $$INSERT INTO member (full_name, email, phone)
       VALUES ('  ', 'blank@example.com', '0200000000')$$,
     '23514', 'member_full_name_not_blank_ck');
+SELECT pg_temp.expect_refused('blank phone',
+    $$INSERT INTO member (full_name, email, phone)
+      VALUES ('Someone Else', 'blank.phone@example.com', '   ')$$,
+    '23514', 'member_phone_not_blank_ck');
 SELECT pg_temp.expect_refused('deleting a member who has a plan history',
     $$DELETE FROM member WHERE member_id = 9001$$,
     '23503', 'membership_member_fk');
@@ -89,8 +93,12 @@ SELECT pg_temp.expect_refused('price for a plan that does not exist',
     $$INSERT INTO plan_price (plan_id, valid_from, price_ghs)
       VALUES (9999, current_date + 30, 50)$$,
     '23503', 'plan_price_plan_fk');
+-- The history rules (db/04_history_rules.sql) refuse deleting any plan or any session
+-- that has started before a foreign key is checked. Each of these two tests switches
+-- that rule off for its own statement only, so it is the foreign key that answers.
 SELECT pg_temp.expect_refused('deleting a plan that has prices',
-    $$DELETE FROM plan WHERE plan_id = 9001$$,
+    $$ALTER TABLE plan DISABLE TRIGGER plan_insert_only;
+      DELETE FROM plan WHERE plan_id = 9001$$,
     '23503', 'plan_price_plan_fk');
 
 \echo 'membership'
@@ -135,7 +143,8 @@ SELECT pg_temp.expect_refused('in-person session with a join link',
       VALUES (9001, 9001, '2025-02-12 07:00+00', 8, 'https://meet.example.com/strength')$$,
     '23514', 'class_session_link_only_when_virtual_ck');
 SELECT pg_temp.expect_refused('deleting a session that has bookings',
-    $$DELETE FROM class_session WHERE session_id = 9001$$,
+    $$ALTER TABLE class_session DISABLE TRIGGER class_session_history_not_removed;
+      DELETE FROM class_session WHERE session_id = 9001$$,
     '23503', 'booking_session_fk');
 
 \echo 'booking'

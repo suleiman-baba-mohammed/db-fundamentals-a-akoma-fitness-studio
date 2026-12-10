@@ -7,6 +7,7 @@ package com.akoma.error;
 public class BookingCancelledException extends RefusedException {
 
     public BookingCancelledException(int bookingId) {
-        super("Booking " + bookingId + " is cancelled and cannot be moved; book the class instead.");
+        super("Booking " + bookingId
+                + " is cancelled and cannot be moved; book the class instead.");
     }
 }

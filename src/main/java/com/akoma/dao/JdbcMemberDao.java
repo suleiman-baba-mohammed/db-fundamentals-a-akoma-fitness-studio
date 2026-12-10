@@ -91,7 +91,7 @@ public final class JdbcMemberDao implements MemberDao {
             }
         } catch (SQLException failure) {
             if (DatabaseErrors.refusedBy(failure, EMAIL_RULE)) {
-                throw new EmailAlreadyUsedException(member.email(), failure);
+                throw new EmailAlreadyUsedException(failure);
             }
             throw failure;
         }
@@ -138,7 +138,7 @@ public final class JdbcMemberDao implements MemberDao {
             return member;
         } catch (SQLException failure) {
             if (DatabaseErrors.refusedBy(failure, EMAIL_RULE)) {
-                throw new EmailAlreadyUsedException(member.email(), failure);
+                throw new EmailAlreadyUsedException(failure);
             }
             throw failure;
         }
@@ -152,7 +152,7 @@ public final class JdbcMemberDao implements MemberDao {
             insert.executeUpdate();
         } catch (SQLException failure) {
             if (DatabaseErrors.refusedBy(failure, MEMBER_EXISTS_RULE)) {
-                throw new MemberNotFoundException(memberId);
+                throw new MemberNotFoundException(memberId, failure);
             }
             if (DatabaseErrors.refusedBy(failure, NO_BOOKINGS_LEFT_RULE)) {
                 throw new MemberStillBookedException(memberId, failure);

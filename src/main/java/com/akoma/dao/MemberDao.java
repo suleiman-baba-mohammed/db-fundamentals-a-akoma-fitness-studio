@@ -36,7 +36,9 @@ public interface MemberDao {
      * Records that the member leaves the studio from tomorrow, so they keep today's
      * classes. Nothing is removed: the member, their bookings and their plan history stay
      * (MODEL.md, A18). Recording it again for a member who has already left changes
-     * nothing.
+     * nothing. If a plan period already starts tomorrow, the database refuses a second one
+     * on the same day (membership_pk) and the SQLException is passed on: this layer never
+     * adds such a period, so only a change made outside it can cause that.
      */
     void delete(Connection connection, int memberId) throws SQLException;
 }
