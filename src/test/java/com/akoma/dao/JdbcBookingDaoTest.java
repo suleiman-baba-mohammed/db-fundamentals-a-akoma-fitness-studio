@@ -42,8 +42,8 @@ class JdbcBookingDaoTest {
     void open() throws SQLException {
         database = new RolledBackConnection();
         connection = database.connection();
-        twoPlaceYoga = addClassInDays(10, 5, 2);
-        laterSpin = addClassInDays(12, 3, 12);
+        twoPlaceYoga = TestClasses.schedule(database, "Yoga", 10, 2);
+        laterSpin = TestClasses.schedule(database, "Spin", 12, 12);
     }
 
     @AfterEach
@@ -204,14 +204,5 @@ class JdbcBookingDaoTest {
     void refusesToCancelABookingThatDoesNotExist() {
         assertThrows(BookingNotFoundException.class,
                 () -> bookings.cancel(connection, NO_SUCH_ID));
-    }
-
-    private int addClassInDays(int days, int classTypeId, int capacity) throws SQLException {
-        return database.queryOne("""
-                INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity)
-                VALUES (?, 1, ((now() AT TIME ZONE 'Africa/Accra')::date + ? + time '18:00')
-                              AT TIME ZONE 'Africa/Accra', ?)
-                RETURNING session_id
-                """, Integer.class, classTypeId, days, capacity);
     }
 }

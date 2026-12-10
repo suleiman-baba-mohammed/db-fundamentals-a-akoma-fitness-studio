@@ -18,7 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs against the studio's database as loaded by db/build.sql (11 members) and needs
+ * Runs against the studio's database as loaded by db/build.sql and needs
  * AKOMA_DB_PASSWORD set. Every test is rolled back.
  */
 class JdbcMemberDaoTest {
@@ -86,12 +86,13 @@ class JdbcMemberDaoTest {
 
     @Test
     void listsEveryMemberInTheOrderTheyJoined() throws SQLException {
+        int before = members.findAll(connection).size();
         Member adwoa = members.create(connection,
                 new NewMember("Adwoa Mensah", "adwoa.m@example.com", "0240000009", "MONTHLY"));
 
         var all = members.findAll(connection);
 
-        assertEquals(12, all.size());
+        assertEquals(before + 1, all.size());
         assertEquals("Abena Osei", all.getFirst().fullName());
         assertEquals(adwoa, all.getLast());
     }
@@ -148,11 +149,7 @@ class JdbcMemberDaoTest {
 
     @Test
     void refusesToDeleteAMemberStillBookedForAClassToCome() throws SQLException {
-        int session = database.queryOne("""
-                INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity)
-                VALUES (5, 1, (%s + 10) + time '18:00', 12)
-                RETURNING session_id
-                """.formatted(TODAY), Integer.class);
+        int session = TestClasses.schedule(database, "Yoga", 10, 12);
         database.queryOne("INSERT INTO booking (member_id, session_id) VALUES (?, ?) RETURNING 1",
                 Integer.class, KWAME, session);
 
