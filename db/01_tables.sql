@@ -28,6 +28,26 @@ CREATE TABLE staff (
     CONSTRAINT staff_role_not_blank_ck CHECK (btrim(role) <> '')
 );
 
+-- One row per note, so a new note is added beside an old one instead of overwriting it.
+-- written_at and written_by_staff_id are empty only for notes imported from the old
+-- export, which never recorded them.
+CREATE TABLE member_note (
+    note_id             integer GENERATED ALWAYS AS IDENTITY,
+    member_id           integer     NOT NULL,
+    note                text        NOT NULL,
+    written_at          timestamptz DEFAULT now(),
+    written_by_staff_id integer,
+    CONSTRAINT member_note_pk PRIMARY KEY (note_id),
+    CONSTRAINT member_note_not_blank_ck CHECK (btrim(note) <> ''),
+    CONSTRAINT member_note_member_fk FOREIGN KEY (member_id)
+        REFERENCES member (member_id) ON DELETE RESTRICT,
+    CONSTRAINT member_note_written_by_fk FOREIGN KEY (written_by_staff_id)
+        REFERENCES staff (staff_id) ON DELETE RESTRICT
+);
+
+CREATE INDEX member_note_member_idx ON member_note (member_id);
+CREATE INDEX member_note_written_by_idx ON member_note (written_by_staff_id);
+
 CREATE TABLE plan (
     plan_id integer GENERATED ALWAYS AS IDENTITY,
     code    text    NOT NULL,

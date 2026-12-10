@@ -1,8 +1,8 @@
 Commands, run from the repository root:
   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
   psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/01_tables_test.sql
-Code: on top of commit 833cdfe; db/build.sql blob e6f3ba7834bdb48af6571cdd8db45f185b1e085c, db/01_tables.sql blob 3ccc7e5b4c3a8621f5f0864dd5f49e62e416e795, db/tests/01_tables_test.sql blob 87cef9c9a506418247618128e174ec1cedbfe944, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
-Date: 2026-12-09 12:08:51 +0000
+Code: on top of commit 4a9831c, uncommitted: db/build.sql blob f7c48d1fda3ef3311053a86ba3b35f6a8ad5f176, db/01_tables.sql blob 2104dc3cb77e5e69bebc4e083656dca181a241c3, db/tests/01_tables_test.sql blob f3d813cca2c4c6657b35e3bd849155bd4cb06808, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 10:08:02 +0000
 Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
 Client: psql (PostgreSQL) 18.7
@@ -15,6 +15,9 @@ DROP TABLE
 CREATE TABLE
 CREATE TABLE
 CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
 CREATE TABLE
 CREATE INDEX
 CREATE TABLE
@@ -26,6 +29,10 @@ CREATE TABLE
 CREATE INDEX
 CREATE TABLE
 CREATE INDEX
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE TRIGGER
 
 Test exit code: 0
 Test output:
@@ -33,7 +40,8 @@ CREATE FUNCTION
 CREATE FUNCTION
 CREATE FUNCTION
 BEGIN
-INSERT 0 2
+INSERT 0 3
+INSERT 0 1
 INSERT 0 1
 INSERT 0 1
 INSERT 0 1
@@ -74,6 +82,14 @@ PASS unknown status: refused with 23514 booking_status_ck
 PASS cancelled without a cancellation time: refused with 23514 booking_cancelled_at_matches_status_ck
 PASS cancellation time on a booking that stands: refused with 23514 booking_cancelled_at_matches_status_ck
 PASS cancelled before it was booked: refused with 23514 booking_cancelled_after_booked_ck
+member_note
+PASS blank note: refused with 23514 member_note_not_blank_ck
+PASS note about a member who does not exist: refused with 23503 member_note_member_fk
+PASS note written by staff who do not exist: refused with 23503 member_note_written_by_fk
+PASS deleting a member who has notes: refused with 23503 member_note_member_fk
+PASS a second note beside the first: accepted
+PASS both notes are kept
+PASS a new note gets written_at filled in
 allowed rows
 PASS virtual session with a join link: accepted
 PASS cancelling with a cancellation time: accepted

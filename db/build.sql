@@ -21,6 +21,7 @@ DROP TABLE IF EXISTS
     membership,
     plan_price,
     plan,
+    member_note,
     staff,
     member;
 

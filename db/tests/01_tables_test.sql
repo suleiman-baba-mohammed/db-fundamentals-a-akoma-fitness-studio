@@ -18,9 +18,13 @@ INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Kwame Owusu', 'kwame.o@example.com', '0201234567'),
        -- Has a booking but no plan, so deleting her reaches the booking rule rather
        -- than the plan-history rule.
-       (9002, 'Ama Darko', 'ama.d@example.com', '0244332211');
+       (9002, 'Ama Darko', 'ama.d@example.com', '0244332211'),
+       -- Has only a note, so deleting her reaches the note rule.
+       (9003, 'Akosua Mensah', 'akosua.m@example.com', '0244000111');
 INSERT INTO staff (staff_id, full_name, role) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Esi', 'front desk');
+INSERT INTO member_note (note_id, member_id, note, written_by_staff_id) OVERRIDING SYSTEM VALUE
+VALUES (9001, 9003, 'Knee injury, avoid high-impact moves', 9001);
 INSERT INTO plan (plan_id, code, billing) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'MONTHLY', 'per month');
 INSERT INTO plan_price (plan_id, valid_from, price_ghs)
@@ -148,6 +152,28 @@ SELECT pg_temp.expect_refused('cancelled before it was booked',
       SET status = 'cancelled', cancelled_at = booked_at - interval '1 hour'
       WHERE booking_id = 9001$$,
     '23514', 'booking_cancelled_after_booked_ck');
+
+\echo 'member_note'
+SELECT pg_temp.expect_refused('blank note',
+    $$INSERT INTO member_note (member_id, note) VALUES (9003, ' ')$$,
+    '23514', 'member_note_not_blank_ck');
+SELECT pg_temp.expect_refused('note about a member who does not exist',
+    $$INSERT INTO member_note (member_id, note) VALUES (9999, 'Prefers morning classes')$$,
+    '23503', 'member_note_member_fk');
+SELECT pg_temp.expect_refused('note written by staff who do not exist',
+    $$INSERT INTO member_note (member_id, note, written_by_staff_id)
+      VALUES (9003, 'Prefers morning classes', 9999)$$,
+    '23503', 'member_note_written_by_fk');
+SELECT pg_temp.expect_refused('deleting a member who has notes',
+    $$DELETE FROM member WHERE member_id = 9003$$,
+    '23503', 'member_note_member_fk');
+SELECT pg_temp.expect_accepted('a second note beside the first',
+    $$INSERT INTO member_note (member_id, note, written_by_staff_id)
+      VALUES (9003, 'Knee healed, cleared for HIIT', 9001)$$);
+SELECT pg_temp.expect_true('both notes are kept',
+    $$SELECT count(*) = 2 FROM member_note WHERE member_id = 9003$$);
+SELECT pg_temp.expect_true('a new note gets written_at filled in',
+    $$SELECT written_at IS NOT NULL FROM member_note WHERE note_id = 9001$$);
 
 \echo 'allowed rows'
 SELECT pg_temp.expect_accepted('virtual session with a join link',
