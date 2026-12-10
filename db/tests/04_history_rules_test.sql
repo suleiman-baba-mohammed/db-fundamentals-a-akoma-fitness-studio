@@ -19,14 +19,15 @@ VALUES (9001, 'Esi', 'front desk'),
 SET LOCAL akoma.staff_id = '9001';
 INSERT INTO plan (plan_id, code, billing) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'TEST_MONTHLY', 'per month');
+-- Prices and plan periods start today, because a start date in the past is refused.
 INSERT INTO plan_price (plan_id, valid_from, price_ghs)
-VALUES (9001, '2025-01-20', 200);
+VALUES (9001, current_date, 200);
 INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Kwame Owusu', 'test.kwame@example.com', '0201234567'),
        (9002, 'Ama Darko', 'test.ama@example.com', '0244332211');
 INSERT INTO membership (member_id, valid_from, plan_id)
-VALUES (9001, '2025-01-20', 9001),
-       (9002, '2025-01-20', 9001);
+VALUES (9001, current_date, 9001),
+       (9002, current_date, 9001);
 INSERT INTO member_note (note_id, member_id, note) OVERRIDING SYSTEM VALUE
 VALUES (9001, 9001, 'Prefers morning classes');
 INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
@@ -52,11 +53,11 @@ SELECT pg_temp.expect_refused('cancelling a booking with nobody named',
     '23502', 'staff_named');
 SELECT pg_temp.expect_refused('new price with nobody named',
     $$SET LOCAL akoma.staff_id = '';
-      INSERT INTO plan_price (plan_id, valid_from, price_ghs) VALUES (9001, '2025-03-01', 220)$$,
+      INSERT INTO plan_price (plan_id, valid_from, price_ghs) VALUES (9001, current_date + 30, 220)$$,
     '23502', 'staff_named');
 SELECT pg_temp.expect_refused('plan change with nobody named',
     $$SET LOCAL akoma.staff_id = '';
-      INSERT INTO membership (member_id, valid_from, plan_id) VALUES (9001, '2025-03-01', 9001)$$,
+      INSERT INTO membership (member_id, valid_from, plan_id) VALUES (9001, current_date + 30, 9001)$$,
     '23502', 'staff_named');
 SELECT pg_temp.expect_refused('note with nobody named',
     $$SET LOCAL akoma.staff_id = '';
@@ -64,7 +65,7 @@ SELECT pg_temp.expect_refused('note with nobody named',
     '23502', 'staff_named');
 SELECT pg_temp.expect_refused('new price named to staff who do not exist',
     $$SET LOCAL akoma.staff_id = '9999';
-      INSERT INTO plan_price (plan_id, valid_from, price_ghs) VALUES (9001, '2025-03-01', 220)$$,
+      INSERT INTO plan_price (plan_id, valid_from, price_ghs) VALUES (9001, current_date + 30, 220)$$,
     '23503', 'plan_price_set_by_fk');
 SELECT pg_temp.expect_refused('booking named to staff who do not exist',
     $$SET LOCAL akoma.staff_id = '9999';
@@ -72,10 +73,10 @@ SELECT pg_temp.expect_refused('booking named to staff who do not exist',
     '23503', 'booking_audit_changed_by_fk');
 SELECT pg_temp.expect_accepted('new price, sent with another author and an old time',
     $$INSERT INTO plan_price (plan_id, valid_from, price_ghs, set_by_staff_id, set_at)
-      VALUES (9001, '2025-03-01', 220, 9002, '2020-01-01')$$);
+      VALUES (9001, current_date + 30, 220, 9002, '2020-01-01')$$);
 SELECT pg_temp.expect_true('the price names the staff member who was named, at the time it was saved',
     $$SELECT set_by_staff_id = 9001 AND set_at = now()
-      FROM plan_price WHERE plan_id = 9001 AND valid_from = '2025-03-01'$$);
+      FROM plan_price WHERE plan_id = 9001 AND valid_from = current_date + 30$$);
 SELECT pg_temp.expect_true('the plan periods and the note name Esi too',
     $$SELECT (SELECT bool_and(recorded_by_staff_id = 9001 AND recorded_at = now())
               FROM membership WHERE member_id IN (9001, 9002))
@@ -126,13 +127,21 @@ SELECT pg_temp.expect_refused('deleting a booking',
 SELECT pg_temp.expect_refused('emptying the booking table',
     $$TRUNCATE booking CASCADE$$,
     '23001', 'booking_never_deleted');
+SELECT pg_temp.expect_refused('changing when a booking was made',
+    $$UPDATE booking SET booked_at = booked_at - interval '2 hours' WHERE booking_id = 9002$$,
+    '23001', 'booking_booked_at_unchanged');
+SELECT pg_temp.expect_accepted('new booking, sent with a time two years ago',
+    $$INSERT INTO booking (booking_id, member_id, session_id, booked_at) OVERRIDING SYSTEM VALUE
+      VALUES (9004, 9002, 9001, now() - interval '2 years')$$);
+SELECT pg_temp.expect_true('the booking is stamped with the database''s clock instead',
+    $$SELECT booked_at = now() FROM booking WHERE booking_id = 9004$$);
 SELECT pg_temp.expect_refused('moving a booking to another member',
     $$UPDATE booking SET member_id = 9001 WHERE booking_id = 9002$$,
     '23001', 'booking_member_unchanged');
 
 \echo 'history rows are only ever added'
 SELECT pg_temp.expect_refused('changing a price',
-    $$UPDATE plan_price SET price_ghs = 150 WHERE plan_id = 9001 AND valid_from = '2025-01-20'$$,
+    $$UPDATE plan_price SET price_ghs = 150 WHERE plan_id = 9001 AND valid_from = current_date$$,
     '23001', 'plan_price_insert_only');
 SELECT pg_temp.expect_refused('deleting a price',
     $$DELETE FROM plan_price WHERE plan_id = 9001$$,
@@ -149,6 +158,19 @@ SELECT pg_temp.expect_refused('deleting a plan period',
 SELECT pg_temp.expect_refused('emptying the plan period table',
     $$TRUNCATE membership$$,
     '23001', 'membership_insert_only');
+SELECT pg_temp.expect_refused('changing a note',
+    $$UPDATE member_note SET note = 'Cleared for HIIT' WHERE note_id = 9001$$,
+    '23001', 'member_note_insert_only');
+SELECT pg_temp.expect_refused('deleting a note',
+    $$DELETE FROM member_note WHERE note_id = 9001$$,
+    '23001', 'member_note_insert_only');
+SELECT pg_temp.expect_refused('emptying the note table',
+    $$TRUNCATE member_note$$,
+    '23001', 'member_note_insert_only');
+SELECT pg_temp.expect_accepted('a later note beside the first',
+    $$INSERT INTO member_note (member_id, note) VALUES (9001, 'Now prefers evening classes')$$);
+SELECT pg_temp.expect_true('both notes are kept',
+    $$SELECT count(*) = 2 FROM member_note WHERE member_id = 9001$$);
 SELECT pg_temp.expect_refused('changing an audit row',
     $$UPDATE booking_audit SET changed_by_staff_id = 9002 WHERE booking_id = 9002$$,
     '23001', 'booking_audit_insert_only');
@@ -158,6 +180,16 @@ SELECT pg_temp.expect_refused('deleting an audit row',
 SELECT pg_temp.expect_refused('emptying the audit table',
     $$TRUNCATE booking_audit$$,
     '23001', 'booking_audit_insert_only');
+
+\echo 'prices and plan periods start today or later'
+SELECT pg_temp.expect_refused('a new price starting yesterday',
+    $$INSERT INTO plan_price (plan_id, valid_from, price_ghs) VALUES (9001, current_date - 1, 250)$$,
+    '23514', 'plan_price_not_backdated');
+SELECT pg_temp.expect_refused('a plan change starting yesterday',
+    $$INSERT INTO membership (member_id, valid_from, plan_id) VALUES (9002, current_date - 1, 9001)$$,
+    '23514', 'membership_not_backdated');
+SELECT pg_temp.expect_accepted('a plan change starting tomorrow',
+    $$INSERT INTO membership (member_id, valid_from, plan_id) VALUES (9002, current_date + 1, 9001)$$);
 
 \echo 'every member has a plan'
 -- SET CONSTRAINTS ... IMMEDIATE runs the commit-time check at once, so a test can see
@@ -170,7 +202,7 @@ SELECT pg_temp.expect_refused('a member with no plan',
 SELECT pg_temp.expect_accepted('a member saved before their first plan, in one transaction',
     $$INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
       VALUES (9003, 'Esi Quaye', 'test.esi@example.com', '0244880007');
-      INSERT INTO membership (member_id, valid_from, plan_id) VALUES (9003, '2025-03-01', 9001);
+      INSERT INTO membership (member_id, valid_from, plan_id) VALUES (9003, current_date + 30, 9001);
       SET CONSTRAINTS member_has_membership IMMEDIATE$$);
 
 ROLLBACK;

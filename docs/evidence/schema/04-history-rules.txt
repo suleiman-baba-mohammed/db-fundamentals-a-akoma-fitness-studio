@@ -1,8 +1,8 @@
 Commands, run from the repository root:
   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
   psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/04_history_rules_test.sql
-Code: on top of commit 5c54979, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/04_history_rules.sql blob b5a61a33eeda67d8475e76cbf2835f3281074331, db/tests/04_history_rules_test.sql blob 7f615672314481bd5777a8aade5980a66430372f, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
-Date: 2026-12-10 10:31:55 +0000
+Code: on top of commit ffe69c4, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/04_history_rules.sql blob 6805d54635a95d69e2912874cb086919efdebf28, db/tests/04_history_rules_test.sql blob 133b44bf341708c4f033200e066bdd6c10ab82fe, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 10:45:28 +0000
 Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
 Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
@@ -50,8 +50,11 @@ PASS the refused booking left no audit row
 PASS imported bookings have no audit rows
 bookings are never deleted and never change member
 PASS deleting a booking: refused with 23001 booking_never_deleted
-psql:db/tests/04_history_rules_test.sql:128: NOTICE:  truncate cascades to table "booking_audit"
+psql:db/tests/04_history_rules_test.sql:129: NOTICE:  truncate cascades to table "booking_audit"
 PASS emptying the booking table: refused with 23001 booking_never_deleted
+PASS changing when a booking was made: refused with 23001 booking_booked_at_unchanged
+PASS new booking, sent with a time two years ago: accepted
+PASS the booking is stamped with the database's clock instead
 PASS moving a booking to another member: refused with 23001 booking_member_unchanged
 history rows are only ever added
 PASS changing a price: refused with 23001 plan_price_insert_only
@@ -60,9 +63,18 @@ PASS emptying the price table: refused with 23001 plan_price_insert_only
 PASS changing a plan period: refused with 23001 membership_insert_only
 PASS deleting a plan period: refused with 23001 membership_insert_only
 PASS emptying the plan period table: refused with 23001 membership_insert_only
+PASS changing a note: refused with 23001 member_note_insert_only
+PASS deleting a note: refused with 23001 member_note_insert_only
+PASS emptying the note table: refused with 23001 member_note_insert_only
+PASS a later note beside the first: accepted
+PASS both notes are kept
 PASS changing an audit row: refused with 23001 booking_audit_insert_only
 PASS deleting an audit row: refused with 23001 booking_audit_insert_only
 PASS emptying the audit table: refused with 23001 booking_audit_insert_only
+prices and plan periods start today or later
+PASS a new price starting yesterday: refused with 23514 plan_price_not_backdated
+PASS a plan change starting yesterday: refused with 23514 membership_not_backdated
+PASS a plan change starting tomorrow: accepted
 every member has a plan
 PASS a member with no plan: refused with 23514 member_has_membership
 PASS a member saved before their first plan, in one transaction: accepted

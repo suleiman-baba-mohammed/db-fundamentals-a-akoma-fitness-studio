@@ -7,8 +7,10 @@
 --     taken from the setting akoma.staff_id, or it is refused;
 --   - every new booking and every change to its status or session is written to
 --     booking_audit;
---   - prices, plan periods and audit rows are only ever added;
---   - a booking is never deleted and never moves to another member;
+--   - prices, plan periods, notes and audit rows are only ever added;
+--   - a new price or plan period starts today or later, never in the past;
+--   - a booking is never deleted, never moves to another member, and keeps the time
+--     it was made;
 --   - every member has at least one plan period when the transaction commits.
 --
 -- A client names the staff member once per transaction, before its changes:
@@ -20,6 +22,7 @@
 --   23502 (not_null_violation), constraint staff_named: no staff member was named.
 --   23001 (restrict_violation): a change that would rewrite history.
 --   23514 (check_violation), constraint member_has_membership: a member with no plan.
+--   23514 (check_violation), constraint <table>_not_backdated: a start date in the past.
 
 -- Returns the staff member named for the current transaction, or refuses the change.
 CREATE OR REPLACE FUNCTION staff_making_change() RETURNS integer
@@ -81,6 +84,34 @@ $$;
 CREATE TRIGGER member_note_author
     BEFORE INSERT ON member_note
     FOR EACH ROW EXECUTE FUNCTION member_note_name_author();
+
+-- A price or plan period added today with a start date in the past would change the
+-- answer to "what did this plan cost, or which plan was this member on, on that date"
+-- without changing any existing row. So a new one starts today or later. "Today" is
+-- the studio's day in Accra, whatever time zone the connection uses.
+CREATE OR REPLACE FUNCTION refuse_backdating() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    studio_today date := (now() AT TIME ZONE 'Africa/Accra')::date;
+BEGIN
+    IF NEW.valid_from < studio_today THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'check_violation',
+            CONSTRAINT = TG_TABLE_NAME || '_not_backdated',
+            MESSAGE = format('a new %s cannot start in the past: %s is before %s',
+                             TG_TABLE_NAME, NEW.valid_from, studio_today);
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER plan_price_not_backdated
+    BEFORE INSERT ON plan_price
+    FOR EACH ROW EXECUTE FUNCTION refuse_backdating();
+
+CREATE TRIGGER membership_not_backdated
+    BEFORE INSERT ON membership
+    FOR EACH ROW EXECUTE FUNCTION refuse_backdating();
 
 -- One row per new booking and per change to a booking's status or session. The old
 -- values are empty on the row for a new booking. Bookings imported from the old export
@@ -167,6 +198,15 @@ CREATE TRIGGER membership_insert_only_truncate
     BEFORE TRUNCATE ON membership
     FOR EACH STATEMENT EXECUTE FUNCTION refuse_rewriting_history();
 
+-- A note is corrected or brought up to date by writing a new one beside it (MODEL.md,
+-- A1), so an injury that has healed stays in the member's history.
+CREATE TRIGGER member_note_insert_only
+    BEFORE UPDATE OR DELETE ON member_note
+    FOR EACH ROW EXECUTE FUNCTION refuse_rewriting_history();
+CREATE TRIGGER member_note_insert_only_truncate
+    BEFORE TRUNCATE ON member_note
+    FOR EACH STATEMENT EXECUTE FUNCTION refuse_rewriting_history();
+
 CREATE TRIGGER booking_audit_insert_only
     BEFORE UPDATE OR DELETE ON booking_audit
     FOR EACH ROW EXECUTE FUNCTION refuse_rewriting_history();
@@ -174,17 +214,38 @@ CREATE TRIGGER booking_audit_insert_only_truncate
     BEFORE TRUNCATE ON booking_audit
     FOR EACH STATEMENT EXECUTE FUNCTION refuse_rewriting_history();
 
--- A booking is cancelled, never deleted, and always stays with the member who made it,
--- so a member's booking history can be trusted in a dispute (MODEL.md, rule 8).
+-- The time a booking was made is the database's clock, never the client's, so it can
+-- be trusted in a dispute about who booked first.
+CREATE OR REPLACE FUNCTION booking_stamp_booked_at() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.booked_at := now();
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER booking_booked_at_from_clock
+    BEFORE INSERT ON booking
+    FOR EACH ROW EXECUTE FUNCTION booking_stamp_booked_at();
+
+-- A booking is cancelled, never deleted, always stays with the member who made it and
+-- keeps the time it was made, so a member's booking history can be trusted in a
+-- dispute (MODEL.md, rule 8).
 CREATE OR REPLACE FUNCTION booking_keep_history() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-    IF TG_OP = 'UPDATE' THEN
+    IF TG_OP = 'UPDATE' AND OLD.member_id IS DISTINCT FROM NEW.member_id THEN
         RAISE EXCEPTION USING
             ERRCODE = 'restrict_violation',
             CONSTRAINT = 'booking_member_unchanged',
             MESSAGE = format('booking %s belongs to member %s and cannot move to another member',
                              OLD.booking_id, OLD.member_id);
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'restrict_violation',
+            CONSTRAINT = 'booking_booked_at_unchanged',
+            MESSAGE = format('the time booking %s was made cannot be changed', OLD.booking_id);
     END IF;
     RAISE EXCEPTION USING
         ERRCODE = 'restrict_violation',
@@ -203,6 +264,11 @@ CREATE TRIGGER booking_member_unchanged
     BEFORE UPDATE OF member_id ON booking
     FOR EACH ROW
     WHEN (OLD.member_id IS DISTINCT FROM NEW.member_id)
+    EXECUTE FUNCTION booking_keep_history();
+CREATE TRIGGER booking_booked_at_unchanged
+    BEFORE UPDATE OF booked_at ON booking
+    FOR EACH ROW
+    WHEN (OLD.booked_at IS DISTINCT FROM NEW.booked_at)
     EXECUTE FUNCTION booking_keep_history();
 
 -- Checked when the transaction commits rather than after each statement, so a new

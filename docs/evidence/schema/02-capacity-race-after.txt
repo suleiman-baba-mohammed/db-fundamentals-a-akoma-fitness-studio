@@ -1,7 +1,7 @@
 Command, run from the repository root after db/build.sql:
   bash db/tests/capacity_race.sh
-Code: on top of commit 5c54979, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/02_capacity_rule.sql blob 7299b2aff6b6b10afdfabe1a0dcedc863588c729, db/04_history_rules.sql blob b5a61a33eeda67d8475e76cbf2835f3281074331, db/tests/capacity_race.sh blob d6fafcd6907aa3534eb2ed0f7856d1655ea5730c (session row written with UPDATE ... SET capacity = capacity; history rules in force)
-Date: 2026-12-10 10:32:10 +0000
+Code: on top of commit ffe69c4, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/02_capacity_rule.sql blob 7299b2aff6b6b10afdfabe1a0dcedc863588c729, db/04_history_rules.sql blob 6805d54635a95d69e2912874cb086919efdebf28, db/tests/capacity_race.sh blob 69dbdcb962c91e64ab43dfba15bd67e6375b4861 (session row written with UPDATE ... SET capacity = capacity; history rules in force)
+Date: 2026-12-10 10:45:43 +0000
 Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
 Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release

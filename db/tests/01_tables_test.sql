@@ -29,10 +29,12 @@ INSERT INTO member_note (note_id, member_id, note) OVERRIDING SYSTEM VALUE
 VALUES (9001, 9003, 'Knee injury, avoid high-impact moves');
 INSERT INTO plan (plan_id, code, billing) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'TEST_MONTHLY', 'per month');
+-- Prices and plan periods start today, because the history rules refuse a start date
+-- in the past.
 INSERT INTO plan_price (plan_id, valid_from, price_ghs)
-VALUES (9001, '2025-01-20', 200);
+VALUES (9001, current_date, 200);
 INSERT INTO membership (member_id, valid_from, plan_id)
-VALUES (9001, '2025-01-20', 9001);
+VALUES (9001, current_date, 9001);
 INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Priscilla O.');
 INSERT INTO class_type (class_type_id, name, default_capacity) OVERRIDING SYSTEM VALUE
@@ -77,15 +79,15 @@ SELECT pg_temp.expect_refused('lower-case plan code',
     '23514', 'plan_code_upper_case_ck');
 SELECT pg_temp.expect_refused('price of zero',
     $$INSERT INTO plan_price (plan_id, valid_from, price_ghs)
-      VALUES (9001, '2025-03-01', 0)$$,
+      VALUES (9001, current_date + 30, 0)$$,
     '23514', 'plan_price_positive_ck');
 SELECT pg_temp.expect_refused('two prices starting the same day',
     $$INSERT INTO plan_price (plan_id, valid_from, price_ghs)
-      VALUES (9001, '2025-01-20', 220)$$,
+      VALUES (9001, current_date, 220)$$,
     '23505', 'plan_price_pk');
 SELECT pg_temp.expect_refused('price for a plan that does not exist',
     $$INSERT INTO plan_price (plan_id, valid_from, price_ghs)
-      VALUES (9999, '2025-03-01', 50)$$,
+      VALUES (9999, current_date + 30, 50)$$,
     '23503', 'plan_price_plan_fk');
 SELECT pg_temp.expect_refused('deleting a plan that has prices',
     $$DELETE FROM plan WHERE plan_id = 9001$$,
@@ -94,11 +96,11 @@ SELECT pg_temp.expect_refused('deleting a plan that has prices',
 \echo 'membership'
 SELECT pg_temp.expect_refused('two plans starting the same day for one member',
     $$INSERT INTO membership (member_id, valid_from, plan_id)
-      VALUES (9001, '2025-01-20', 9001)$$,
+      VALUES (9001, current_date, 9001)$$,
     '23505', 'membership_pk');
 SELECT pg_temp.expect_refused('membership of a plan that does not exist',
     $$INSERT INTO membership (member_id, valid_from, plan_id)
-      VALUES (9001, '2025-02-10', 9999)$$,
+      VALUES (9001, current_date + 30, 9999)$$,
     '23503', 'membership_plan_fk');
 
 \echo 'class_type and class_session'

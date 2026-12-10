@@ -34,8 +34,8 @@ set_up() {
         VALUES (9101, 'Race Member A', 'race.a@example.com', '0200000001'),
                (9102, 'Race Member B', 'race.b@example.com', '0200000002');
         INSERT INTO membership (member_id, valid_from, plan_id)
-        VALUES (9101, '2025-03-01', 9101),
-               (9102, '2025-03-01', 9101);
+        VALUES (9101, current_date + 30, 9101),
+               (9102, current_date + 30, 9101);
         INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
         VALUES (9101, 'Race Trainer');
         INSERT INTO class_type (class_type_id, name, default_capacity) OVERRIDING SYSTEM VALUE

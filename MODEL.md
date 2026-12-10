@@ -169,12 +169,14 @@ erDiagram
 3. An email belongs to one member, whatever its letter case.
 4. A member's plan on a date is the membership with the latest `valid_from` on or before
    that date. A plan's price on a date is found the same way in `plan_price`.
-5. Memberships and prices are only ever added, never changed or deleted, so the past
-   cannot be rewritten.
+5. Memberships, prices and notes are only ever added, never changed or deleted, and a
+   new membership or price starts today or later, never in the past, so the answer for
+   a past date can never change.
 6. Every session has a trainer. A virtual session has a join link.
 7. Every member has at least one membership. The rule is checked when the transaction
    commits, so a new member and their first membership can be saved together.
-8. A booking is never deleted and never moves to another member; it is cancelled instead.
+8. A booking is never deleted, never moves to another member and keeps the time it was
+   made, which the database's clock sets; it is cancelled instead.
 9. Every new price, plan period, note and booking change names the staff member who made
    it. Only the records imported from the old exports have no author (A10, A16).
 
