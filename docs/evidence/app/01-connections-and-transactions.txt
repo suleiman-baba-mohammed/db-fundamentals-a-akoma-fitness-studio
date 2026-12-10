@@ -1,0 +1,16 @@
+Command, run from the repository root after db/build.sql, with AKOMA_DB_PASSWORD set:
+  mvn clean test   (Maven bundled with IntelliJ IDEA 2026.3)
+Code: on top of commit fcb400c, uncommitted: pom.xml and src/ (first data-access commit)
+Date: 2026-12-10 15:55:35 +0000
+Build tool: Apache Maven 3.9.16 (2bdd9fddda4b155ebf8000e807eb73fd829a51d5)
+Java: openjdk version "25.0.5.0.2" 2026-10-22 LTS, compiling for release 21
+JDBC driver: org.postgresql:postgresql 42.7.15
+Database: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit, Docker image postgres:17 on WSL 2, Ubuntu 26.04, host port 5433
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Exit code: 0
+
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.058 s -- in com.akoma.db.DatabaseSettingsTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.499 s -- in com.akoma.db.TransactionsTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
