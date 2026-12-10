@@ -51,7 +51,7 @@ public final class Transactions {
                 boolean worthRetrying = SERIALIZATION_FAILURE.equals(failure.getSQLState())
                         && attempt < MAX_ATTEMPTS;
                 if (!worthRetrying) {
-                    throw new DataAccessException(failure.getMessage(), failure);
+                    throw new DataAccessException(failure);
                 }
             }
         }

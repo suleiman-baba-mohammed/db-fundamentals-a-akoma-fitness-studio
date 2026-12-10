@@ -113,6 +113,8 @@ class TransactionsTest {
 
         assertEquals(1, attempts.get());
         assertEquals("23514", ((SQLException) failure.getCause()).getSQLState());
+        // The message leads with the SQLSTATE, so one log line tells failures apart.
+        assertEquals("SQLSTATE 23514: simulated full class", failure.getMessage());
     }
 
     @Test
