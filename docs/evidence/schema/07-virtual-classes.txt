@@ -1,0 +1,116 @@
+Commands, run from the repository root:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  psql -h localhost -p 5433 -U postgres -d akoma -f db/tests/07_virtual_classes_check.sql
+Code: commit fe23368, plus uncommitted: db/tests/07_virtual_classes_check.sql blob ba78ad51824c025980dcb6509735633cf16c350e, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 17:33:38 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Build exit code: 0
+Check exit code: 0 (run twice; the second run's output is below, and it rolls back, so the database keeps no virtual class)
+
+Output:
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+BEGIN
+INSERT 0 1
+SET
+adding virtual classes
+                         expect_accepted                         
+-----------------------------------------------------------------
+ PASS a 40-place virtual Yoga class, a week from today: accepted
+(1 row)
+
+                       expect_accepted                        
+--------------------------------------------------------------
+ PASS a 2-place virtual HIIT class the same evening: accepted
+(1 row)
+
+                             expect_true                             
+---------------------------------------------------------------------
+ PASS the virtual Yoga class holds more than an in-person Yoga class
+(1 row)
+
+booking them
+                      expect_accepted                      
+-----------------------------------------------------------
+ PASS all 11 members book the virtual Yoga class: accepted
+(1 row)
+
+                    expect_accepted                     
+--------------------------------------------------------
+ PASS two members book the virtual HIIT class: accepted
+(1 row)
+
+the capacity rule, for a virtual class
+                                expect_refused                                 
+-------------------------------------------------------------------------------
+ PASS a third member for 2 virtual places: refused with 23514 booking_capacity
+(1 row)
+
+                                         expect_refused                                          
+-------------------------------------------------------------------------------------------------
+ PASS lowering the virtual Yoga class below its 11 bookings: refused with 23514 booking_capacity
+(1 row)
+
+the history and the dispute timeline
+                           expect_true                            
+------------------------------------------------------------------
+ PASS each virtual booking is in the timeline, naming who made it
+(1 row)
+
+the schema
+                        expect_true                         
+------------------------------------------------------------
+ PASS no table, column, constraint, trigger or view changed
+(1 row)
+
+
+The five questions, unchanged, for the month of the virtual classes:
+1. How full was each class last month?
+ class |   starts_at_accra   |  trainer   | booked | capacity | percent_full 
+-------+---------------------+------------+--------+----------+--------------
+ Yoga  | 2026-12-17 06:30:00 | Comfort A. |     11 |       40 |         27.5
+ HIIT  | 2026-12-17 19:00:00 | Daniel K.  |      2 |        2 |        100.0
+(2 rows)
+
+2. Which trainers are the most booked?
+ place |   trainer    | bookings | sessions_led 
+-------+--------------+----------+--------------
+     1 | Comfort A.   |       11 |            1
+     2 | Daniel K.    |        2 |            1
+     3 | Priscilla O. |        0 |            0
+(3 rows)
+
+3. Which members have quietly stopped coming?
+ full_name | email | phone | last_class_accra 
+-----------+-------+-------+------------------
+(0 rows)
+
+4. A member's booking history, for a disputed charge.
+ booking_id |  class   |   starts_at_accra   | status |           booked_at           | cancelled_at | plan_on_date |     plan      |  billing  | price_ghs 
+------------+----------+---------------------+--------+-------------------------------+--------------+--------------+---------------+-----------+-----------
+          2 | HIIT     | 2025-02-03 07:00:00 | booked |                               |              | 2025-02-03   | PAY_AS_YOU_GO | per class |     25.00
+          6 | Pilates  | 2025-02-04 12:00:00 | booked |                               |              | 2025-02-04   | PAY_AS_YOU_GO | per class |     25.00
+         12 | Yoga     | 2025-02-05 18:00:00 | booked |                               |              | 2025-02-05   | PAY_AS_YOU_GO | per class |     25.00
+         87 | Strength | 2025-02-07 12:00:00 | booked |                               |              | 2025-02-07   | PAY_AS_YOU_GO | per class |     25.00
+         26 | Yoga     | 2025-02-10 12:00:00 | booked |                               |              | 2025-02-10   | MONTHLY       | per month |    200.00
+         40 | Pilates  | 2025-02-14 18:00:00 | booked |                               |              | 2025-02-14   | MONTHLY       | per month |    200.00
+         48 | Strength | 2025-02-17 18:00:00 | booked |                               |              | 2025-02-17   | MONTHLY       | per month |    200.00
+         51 | HIIT     | 2025-02-18 07:00:00 | booked |                               |              | 2025-02-18   | MONTHLY       | per month |    200.00
+         69 | Pilates  | 2025-02-24 07:00:00 | booked |                               |              | 2025-02-24   | MONTHLY       | per month |    200.00
+         74 | Yoga     | 2025-02-25 12:00:00 | booked |                               |              | 2025-02-25   | MONTHLY       | per month |    200.00
+        125 | Yoga     | 2026-12-17 06:30:00 | booked | 2026-12-10 17:33:28.181247+00 |              | 2026-12-10   | MONTHLY       | per month |    200.00
+(11 rows)
+
+5. Which plan was a member on, on a given date?
+  full_name  |  on_date   |  plan   |  billing  | on_plan_since | price_ghs 
+-------------+------------+---------+-----------+---------------+-----------
+ Yaa Boateng | 2025-02-01 | MONTHLY | per month | 2025-01-20    |    200.00
+(1 row)
+
+ROLLBACK
