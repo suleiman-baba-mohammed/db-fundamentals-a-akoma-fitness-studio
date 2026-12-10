@@ -1,64 +1,93 @@
-# Akoma Fitness Studio: Data and Business Questions
+# Akoma Fitness Studio: database, business questions and data access
 
-Starter materials for the **Database Fundamentals** applied lab. Read the lab brief
-alongside these files; it explains the business and how your work is assessed.
-There is no starter code: you design and build the database from the brief.
+Akoma Fitness Studio keeps its bookings, plans and plan changes in spreadsheets, and
+cannot answer its owner's questions, settle a disputed charge, or stop a class being
+booked past its capacity. This repository replaces the spreadsheets with a PostgreSQL
+database in third normal form that refuses overbooking and never loses history, answers
+the five business questions in SQL, and wraps members and bookings in a Java (JDBC)
+data-access layer with a runnable demo. It is the applied lab for **Database
+Fundamentals**.
 
-## What you are given
+## Where each part is
 
-- `data/class_bookings.csv`, `data/plans.csv`, `data/plan_changes.csv`: today's records.
-- `BUSINESS_QUESTIONS.md`: the questions your database and SQL must answer, and the
-  rule it must enforce. Your schema and queries are checked against it.
+| Deliverable | Where |
+|---|---|
+| Model: conceptual and logical ERD, ambiguity log | [MODEL.md](MODEL.md) |
+| Schema and seed data | [db/01_tables.sql](db/01_tables.sql) to [db/06_booking_timeline.sql](db/06_booking_timeline.sql), run in order by [db/build.sql](db/build.sql) |
+| SQL for the business questions, each with a note | [db/queries/business_questions.sql](db/queries/business_questions.sql), answering [BUSINESS_QUESTIONS.md](BUSINESS_QUESTIONS.md) |
+| Java data-access layer and demo | [src/main/java/com/akoma/](src/main/java/com/akoma/), tests in [src/test/java/com/akoma/](src/test/java/com/akoma/) |
+| Design rationale, including virtual classes and where the notes belong | [DESIGN.md](DESIGN.md) |
+| Improvement: a dispute timeline | [db/06_booking_timeline.sql](db/06_booking_timeline.sql), [db/queries/booking_timeline.sql](db/queries/booking_timeline.sql), explained in [DESIGN.md](DESIGN.md), section 4 |
+| Tests and checks for the database | [db/tests/](db/tests/) |
+| Evidence: the command, code version, date and machine behind each result | [docs/evidence/](docs/evidence/) |
+| The raw exports, measured before any design | [explore/](explore/), with results in [docs/evidence/before/](docs/evidence/before/) |
+| How AI tools were used | [AI-USE-LOG.md](AI-USE-LOG.md) |
 
-The files are exports from how the business keeps its records today. They are messy
-on purpose. Read them before you design anything: they show what goes wrong when the
-data lives this way.
+## What was given
 
-## Setting up PostgreSQL
+- `data/class_bookings.csv`, `data/plans.csv`, `data/plan_changes.csv`: the studio's
+  exports, messy on purpose. `db/build.sql` loads them; nothing needs importing by hand.
+- [BUSINESS_QUESTIONS.md](BUSINESS_QUESTIONS.md): the questions the database must answer
+  and the rule it must enforce.
 
-The lab uses **PostgreSQL**. The quickest setup is Docker:
+## Running it
+
+You need PostgreSQL 17 (Docker is the quickest), `psql`, Java 21 or later and Maven 3.9.
+The commands are run from the repository root, in bash; PowerShell equivalents are given
+where they differ.
+
+**1. Start PostgreSQL on port 5433**, the port the code expects by default:
 
 ```bash
-docker run --name labdb -e POSTGRES_PASSWORD=lab -p 5432:5432 -d postgres:17
+docker run --name akoma-db -e POSTGRES_PASSWORD=lab -p 5433:5432 -d postgres:17
+export PGPASSWORD=lab                 # PowerShell: $env:PGPASSWORD = "lab"
 ```
 
-Then connect with any client (psql, IntelliJ's database tool, DBeaver) to
-`localhost:5432`, user `postgres`, password `lab`. Load the CSV files with your
-client's import tool or with `\copy` in psql.
-
-## What you hand in
-
-See the lab brief for the full list. In short:
-
-1. **MODEL.md**, committed before you write any schema: your draft ERD and your
-   ambiguity log. Your reviewer reads it, and when it was committed, in the live review.
-2. Your schema (DDL) and seed-data scripts. Your constraints must make an overbooked class impossible.
-3. Your SQL answers to every question in `BUSINESS_QUESTIONS.md`, each with a one-line note.
-4. A Java data-access layer over JDBC for two of your entities, with full create, read,
-   update and delete and a small runnable demo. Every query must use parameters: never
-   build SQL by pasting values into a string.
-5. Your design rationale and one improvement beyond the brief.
-
-In this repository: the model is [MODEL.md](MODEL.md), the design rationale and the
-improvement (a dispute timeline) are explained in [DESIGN.md](DESIGN.md), and the
-evidence behind each claim is under [docs/evidence/](docs/evidence/).
-
-## Running the data-access layer and the demo
-
-The database for this repository runs on port 5433 (see `docs/evidence` for the setup
-each result was produced on). Build it, then run the Java tests and the demo with Maven
-and Java 21 or later:
+**2. Build the database.** This creates the `akoma` database if it is missing, then
+creates the tables and rules and loads the exports. Run it again at any time to return
+to the seed data.
 
 ```bash
 psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
-export AKOMA_DB_PASSWORD=lab           # PowerShell: $env:AKOMA_DB_PASSWORD = "lab"
-mvn test                                # every test is rolled back and leaves nothing
-mvn -q compile exec:java                # the front desk demo, which commits its work
 ```
 
-`AKOMA_DB_URL` and `AKOMA_DB_USER` override the defaults,
-`jdbc:postgresql://localhost:5433/akoma` and `postgres`.
+**3. Run the database tests.** Each prints a `PASS` line per check, stops at the first
+failure, and rolls back what it changed.
 
-The demo commits what it does, in the name of Esi at the front desk, because nothing a
-member or a booking leaves behind can be deleted. Each run uses its own emails and
-classes, so it can be run again; `db/build.sql` returns the database to the seed.
+```bash
+for t in db/tests/0*_test.sql; do psql -h localhost -p 5433 -U postgres -d akoma -At -f "$t"; done
+bash db/tests/capacity_race.sh        # two connections race for the last place
+```
+
+`db/tests/05_business_questions_check.sql` and `db/tests/07_virtual_classes_check.sql`
+add data the export lacks (a class nobody booked, a virtual class), run the questions,
+and roll back.
+
+**4. Answer the business questions**, and show a member's dispute timeline:
+
+```bash
+psql -h localhost -p 5433 -U postgres -d akoma -f db/queries/business_questions.sql
+psql -h localhost -p 5433 -U postgres -d akoma -v email=kwame.o@example.com -f db/queries/booking_timeline.sql
+```
+
+The questions take `-v today=`, `-v history_email=`, `-v plan_email=` and
+`-v plan_date=`; their defaults are the examples in BUSINESS_QUESTIONS.md.
+
+**5. Run the Java tests and the demo:**
+
+```bash
+export AKOMA_DB_PASSWORD=lab          # PowerShell: $env:AKOMA_DB_PASSWORD = "lab"
+mvn test                              # every test is rolled back and leaves nothing
+mvn -q compile exec:java              # the front desk demo, which commits its work
+```
+
+| Setting | Default | What it is |
+|---|---|---|
+| `AKOMA_DB_PASSWORD` | none: required | The database password |
+| `AKOMA_DB_URL` | `jdbc:postgresql://localhost:5433/akoma` | Where the database is |
+| `AKOMA_DB_USER` | `postgres` | The database user |
+| `AKOMA_STAFF_ID` | `1` (Esi, front desk) | The staff member the demo acts as |
+
+The demo commits what it does, in the name of a staff member, because nothing a member
+or a booking leaves behind can be deleted. Each run uses its own emails and classes, so
+it can be run again; `db/build.sql` returns the database to the seed.

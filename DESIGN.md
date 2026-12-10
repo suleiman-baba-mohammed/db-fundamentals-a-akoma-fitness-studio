@@ -174,6 +174,11 @@ The Java layer (`src/main/java/com/akoma`) covers members and bookings.
   becomes an exception with a message for the desk, such as `ClassFullException`.
 - **Tests leave nothing behind.** Members and bookings cannot be deleted, so every test
   runs in a transaction that is rolled back.
+- **Tests run against the seeded database, on purpose.** They use the real rules and the
+  real imported records, such as Kwame Owusu and the bookings with no recorded time, rather
+  than a copy of them. That is how a test found the Java model wrongly assuming every
+  booking has a time. The price is that the tests need `db/build.sql` run first, which the
+  README says.
 
 Evidence: `docs/evidence/app/`.
 
@@ -187,6 +192,7 @@ Evidence: `docs/evidence/app/`.
 | Booking 94, a ninth booking in an eight-place class, is refused | The capacity rule (A12) |
 | Emails are stored in lower case, and the Java layer lowers them before saving or searching | One member per email whatever the capitals (A11); a capital typed at the desk is accepted, not refused |
 | Deleting a member records them leaving from tomorrow | Their history is never lost (A18) |
+| The demo acts as Esi unless `AKOMA_STAFF_ID` names another staff member | Every change must name a real staff member; a database with different staff can still run it |
 | Booking a class the member had cancelled gives the same booking back | One booking per member per class, with its history (A6) |
 
 The full list of changes to the loaded data is in MODEL.md, section 5.

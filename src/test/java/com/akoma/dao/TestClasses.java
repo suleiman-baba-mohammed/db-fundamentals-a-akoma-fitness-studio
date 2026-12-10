@@ -7,6 +7,9 @@ import java.sql.SQLException;
  * teach two classes that start at the same moment (class_session_trainer_start_uk), and
  * the demo commits classes of its own, so each class goes on the trainer's first free
  * evening at least the given number of days ahead.
+ *
+ * <p>The demo schedules its classes with the same statement (com.akoma.demo.DemoClasses).
+ * It is repeated here rather than shared, so the tests do not depend on the demo's code.
  */
 final class TestClasses {
 
