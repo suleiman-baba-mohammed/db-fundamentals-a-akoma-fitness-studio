@@ -41,7 +41,10 @@ disappears". So nothing that a charge or a dispute depends on is ever updated in
 | A booking | Cancelled or moved, never deleted; every change is copied to `booking_audit` |
 | A member leaving | A plan period on the plan `LEFT` (A18); the member and their history stay |
 
-These tables are insert-only: updates, deletes and `TRUNCATE` are refused by triggers.
+`plan`, `plan_price`, `membership`, `member_note` and `booking_audit` are insert-only:
+updates and deletes are refused by triggers, and so is `TRUNCATE` (for `plan`, by the
+foreign keys that point at it). A booking is never deleted, and a class session that has
+started is never changed or removed.
 Each new row names the staff member who made it, so a dispute can be traced to a person.
 A new price or plan period cannot start before today, so the past cannot be rewritten
 by adding a backdated row. Evidence: `docs/evidence/schema/04-history-rules.txt`.
@@ -131,6 +134,10 @@ those. The reasons, for this studio:
    structure (an injury with a body part and a date it was cleared), a `jsonb` column on
    `member_note` holds that, and can be searched and indexed, without leaving the
    database.
+
+6. **A note can hold health details, such as an injury.** In one database the same
+   grants that guard members decide who can read notes (`db/07_app_role.sql`); a second
+   store would need its own access rules, kept in step.
 
 What would change this recommendation: notes that grow into large documents or files
 (scans, videos), or a separate product reading them at a scale the studio database
@@ -230,3 +237,7 @@ exists.
    name or an unknown one, but it cannot tell whether the person at the keyboard is the
    one named: the front desk has no sign-in of its own. With one, each staff member
    would get their own database role, and the name would come from the role.
+10. **A trainer can be given two classes that overlap.** The same trainer cannot start
+    two classes at the same moment (`class_session_trainer_start_uk`), but no class
+    length is recorded, so a 07:00 class and a 07:30 class are both accepted. Storing a
+    length per class type would let an exclusion constraint refuse the overlap.
