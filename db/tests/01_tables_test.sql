@@ -63,6 +63,10 @@ SELECT pg_temp.expect_refused('blank name',
     $$INSERT INTO member (full_name, email, phone)
       VALUES ('  ', 'blank@example.com', '0200000000')$$,
     '23514', 'member_full_name_not_blank_ck');
+SELECT pg_temp.expect_refused('blank phone',
+    $$INSERT INTO member (full_name, email, phone)
+      VALUES ('Someone Else', 'blank.phone@example.com', '   ')$$,
+    '23514', 'member_phone_not_blank_ck');
 SELECT pg_temp.expect_refused('deleting a member who has a plan history',
     $$DELETE FROM member WHERE member_id = 9001$$,
     '23503', 'membership_member_fk');
