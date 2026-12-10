@@ -38,3 +38,23 @@ See the lab brief for the full list. In short:
    update and delete and a small runnable demo. Every query must use parameters: never
    build SQL by pasting values into a string.
 5. Your design rationale and one improvement beyond the brief.
+
+## Running the data-access layer and the demo
+
+The database for this repository runs on port 5433 (see `docs/evidence` for the setup
+each result was produced on). Build it, then run the Java tests and the demo with Maven
+and Java 21 or later:
+
+```bash
+psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+export AKOMA_DB_PASSWORD=lab           # PowerShell: $env:AKOMA_DB_PASSWORD = "lab"
+mvn test                                # every test is rolled back and leaves nothing
+mvn -q compile exec:java                # the front desk demo, which commits its work
+```
+
+`AKOMA_DB_URL` and `AKOMA_DB_USER` override the defaults,
+`jdbc:postgresql://localhost:5433/akoma` and `postgres`.
+
+The demo commits what it does, in the name of Esi at the front desk, because nothing a
+member or a booking leaves behind can be deleted. Each run uses its own emails and
+classes, so it can be run again; `db/build.sql` returns the database to the seed.

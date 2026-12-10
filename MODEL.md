@@ -22,6 +22,7 @@ The problems the model has to solve are measured in
 | Who changed a price, and when | `plan_price`: one row per price, never updated, each naming who set it and when |
 | Who changed a booking, and when | `booking_audit`: one row per new booking and per change to one, with the old and new status and session, who and when |
 | A member's full booking history for a dispute | Bookings are cancelled, never deleted, so they stay in the history |
+| A member who leaves, and may come back | Leaving is a plan period on the plan LEFT; the member and their history stay (A18) |
 | Virtual classes are coming | A class session has a delivery mode; a virtual class is a new row, not a new table |
 | Free-form notes on members (injuries, preferences, goals) | `member_note`: one row per note, kept with when it was written and by whom, so a new note never overwrites an old one |
 
@@ -80,7 +81,7 @@ erDiagram
     }
     PLAN {
         int plan_id PK
-        text code UK "MONTHLY, CLASS_PACK, PAY_AS_YOU_GO"
+        text code UK "MONTHLY, CLASS_PACK, PAY_AS_YOU_GO, LEFT"
         text billing "per month, per 10 classes, per class"
     }
     PLAN_PRICE {
@@ -179,6 +180,10 @@ erDiagram
    made, which the database's clock sets; it is cancelled instead.
 9. Every new price, plan period, note and booking change names the staff member who made
    it. Only the records imported from the old exports have no author (A10, A16).
+10. A member who leaves is never deleted: leaving is a plan period on the plan LEFT, and
+    returning is a new period on a paying plan.
+11. A member cannot be booked for a class on a day they had left, and cannot leave while
+    still booked for a class on or after the day they leave.
 
 ### How it reaches third normal form
 
@@ -358,6 +363,27 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
   member making it, or the database refuses it.
 - **Why:** naming nobody would leave the owner's question unanswered, and naming an
   invented "data import" person would put a fake person in a table meant for real staff.
+
+### A18. What does deleting a member mean?
+- **Unclear:** the data-access layer needs a delete for members, but every member has a
+  plan history, which is never deleted (rule 5), and the owner wants history kept.
+- **Decision:** a member who leaves gets a plan period on a plan called LEFT, from the
+  day they leave. Deleting a member in the application means recording that period. A
+  member who returns gets a new period on a paying plan.
+- **Why:** a plan period is already dated, names the staff member, cannot be backdated
+  and cannot be erased, so leaving needs no new table or column. Question 5 then answers
+  "LEFT" for a day a member had left. Rejected a `left_at` column on the member, which
+  would forget an earlier leave once a member returned, and treating a returning member
+  as a new member, which would recreate the duplicate members the import removed (A11).
+
+### A19. Are changes to a member's name, email or phone kept?
+- **Unclear:** prices, plans, notes and bookings keep their history; the brief does not
+  say whether a member's contact details must too.
+- **Decision:** no. A change to a member's name, email or phone replaces the old value,
+  and no record says who changed it or when.
+- **Why:** none of the owner's questions or disputes turn on an old phone number or
+  email, and keeping them would need a second audit table like `booking_audit`. This is
+  a known limit, listed in the design rationale, not an oversight.
 
 ## 5. Changes made to the old data when it is loaded
 

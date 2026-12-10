@@ -1,0 +1,120 @@
+Commands, run from the repository root with AKOMA_DB_PASSWORD set:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  mvn -B test                      (before the demo)
+  mvn -q -B -o compile exec:java   (run 1, then run 2)
+  psql ... -d akoma -c '<the three checks below>'
+  mvn -B test                      (after the demo)
+Code: on top of commit 0fb3810, uncommitted: pom.xml blob 1877f0465815c07d43a2b6f93f3388180c33c8ee, src/main/java/com/akoma/demo/Demo.java blob 17549c5ea36c0fbf15608391b64e04c278594fda, src/main/java/com/akoma/demo/DemoClasses.java blob d477d35da09030e2187f01ed4aa59ed439cd8964, src/test/java/com/akoma/dao/TestClasses.java blob 1d2e707468157bb49dda06f89ee254b9da8cf251, src/test/java/com/akoma/dao/JdbcBookingDaoTest.java blob ed7575efe908bf7c268a5adb76559c12897a8f75, src/test/java/com/akoma/dao/JdbcMemberDaoTest.java blob e8d9a94767a777a6a6c98839a3e648e4e886cab1
+Date: 2026-12-10 16:41:43 +0000
+Java: openjdk version "25.0.5.0.2" 2026-10-22 LTS
+Maven: Apache Maven 3.9.16 (2bdd9fddda4b155ebf8000e807eb73fd829a51d5), exec-maven-plugin 3.7.0
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Exit codes: build 0, tests before the demo 0, demo run 1 0, demo run 2 0, checks 0, tests after the demo 0
+
+Before the fix (first attempt): the second run stopped at step 2 with
+  ERROR: duplicate key value violates unique constraint "class_session_trainer_start_uk"
+  Key (trainer_id, starts_at)=(1, 2026-12-20 18:00:00+00) already exists.
+because the first run had committed Comfort A.'s Yoga class at that moment; 18 Java tests failed on the same rule. Classes now go on the trainer's first free evening.
+
+=== Demo run 1 ===
+Akoma Fitness Studio front desk demo, run 1796920870
+
+1. Esi signs up Adwoa, Yaw and Afia on MONTHLY
+   Member 17: Adwoa Mensah, demo.adwoa.1796920870@example.com
+   Member 18: Yaw Darko, demo.yaw.1796920870@example.com
+   Member 19: Afia Owusu, demo.afia.1796920870@example.com
+
+2. Esi puts a 2-place Yoga class and a Spin class on the timetable
+   Yoga is class 56 and Spin is class 57, on each trainer's first free evening from 10 and 12 days ahead
+
+3. Adwoa and Yaw book the Yoga class, then Afia tries to
+   Refused: Class session 56 is full.
+   Yoga bookings: 2 (Afia's refused booking left nothing behind)
+
+4. Adwoa moves to the Spin class, which frees her Yoga place for Afia
+   Booking 120: class 57, booked
+   Booking 123: class 56, booked
+
+5. Adwoa asks to leave while still booked for Spin
+   Refused: Member 17 is still booked for a class still to come; cancel those bookings before they leave.
+
+6. Esi cancels Adwoa's Spin booking, then records her leaving from tomorrow
+   Booking 120: class 57, cancelled at 2026-12-10T16:41:11.558293Z
+   Adwoa has left; her member record is kept: true
+
+7. Esi tries to book Adwoa into the Spin class again
+   Refused: Member 17 had left the studio by the day of that class.
+
+8. Adwoa's booking history, as the owner would see it in a dispute
+   Booking 120: class 57, cancelled at 2026-12-10T16:41:11.558293Z
+
+Done. Every saved step names Esi in the history tables.
+
+=== Demo run 2 ===
+Akoma Fitness Studio front desk demo, run 1796920877
+
+1. Esi signs up Adwoa, Yaw and Afia on MONTHLY
+   Member 20: Adwoa Mensah, demo.adwoa.1796920877@example.com
+   Member 21: Yaw Darko, demo.yaw.1796920877@example.com
+   Member 22: Afia Owusu, demo.afia.1796920877@example.com
+
+2. Esi puts a 2-place Yoga class and a Spin class on the timetable
+   Yoga is class 58 and Spin is class 59, on each trainer's first free evening from 10 and 12 days ahead
+
+3. Adwoa and Yaw book the Yoga class, then Afia tries to
+   Refused: Class session 58 is full.
+   Yoga bookings: 2 (Afia's refused booking left nothing behind)
+
+4. Adwoa moves to the Spin class, which frees her Yoga place for Afia
+   Booking 124: class 59, booked
+   Booking 127: class 58, booked
+
+5. Adwoa asks to leave while still booked for Spin
+   Refused: Member 20 is still booked for a class still to come; cancel those bookings before they leave.
+
+6. Esi cancels Adwoa's Spin booking, then records her leaving from tomorrow
+   Booking 124: class 59, cancelled at 2026-12-10T16:41:18.777598Z
+   Adwoa has left; her member record is kept: true
+
+7. Esi tries to book Adwoa into the Spin class again
+   Refused: Member 20 had left the studio by the day of that class.
+
+8. Adwoa's booking history, as the owner would see it in a dispute
+   Booking 124: class 59, cancelled at 2026-12-10T16:41:18.777598Z
+
+Done. Every saved step names Esi in the history tables.
+
+=== Checks: who the history names for both runs ===
+ member_id |  full_name   | days_from_today |  plan   | recorded_by 
+-----------+--------------+-----------------+---------+-------------
+        17 | Adwoa Mensah |               0 | MONTHLY | Esi
+        17 | Adwoa Mensah |               1 | LEFT    | Esi
+        18 | Yaw Darko    |               0 | MONTHLY | Esi
+        19 | Afia Owusu   |               0 | MONTHLY | Esi
+        20 | Adwoa Mensah |               0 | MONTHLY | Esi
+        20 | Adwoa Mensah |               1 | LEFT    | Esi
+        21 | Yaw Darko    |               0 | MONTHLY | Esi
+        22 | Afia Owusu   |               0 | MONTHLY | Esi
+(8 rows)
+
+ booking_id | old_status | new_status | old_session_id | new_session_id | changed_by 
+------------+------------+------------+----------------+----------------+------------
+        120 |            | booked     |                |             56 | Esi
+        120 | booked     | booked     |             56 |             57 | Esi
+        120 | booked     | cancelled  |             57 |             57 | Esi
+        124 |            | booked     |                |             58 | Esi
+        124 | booked     | booked     |             58 |             59 | Esi
+        124 | booked     | cancelled  |             59 |             59 | Esi
+(6 rows)
+
+ booking_changes_not_naming_esi 
+--------------------------------
+                              0
+(1 row)
+
+ plan_periods_since_load_not_naming_esi 
+----------------------------------------
+                                      0
+(1 row)

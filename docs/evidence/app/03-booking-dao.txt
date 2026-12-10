@@ -1,0 +1,16 @@
+Command, run from the repository root with AKOMA_DB_PASSWORD set, after db/build.sql:
+  mvn -B test
+Code: on top of commit 8a4361d, uncommitted: src/main/java/com/akoma/dao/BookingDao.java blob 18214a0b3bb3a0b7041c1ebaa9c2c87681c4e354, src/main/java/com/akoma/dao/JdbcBookingDao.java blob 613842d237ab10b3ff764e3b337d6447bc3ca503, src/main/java/com/akoma/error/AlreadyBookedException.java blob 84bd7d8144f3bbca16369727a520f120ed671a0c, src/main/java/com/akoma/error/BookingCancelledException.java blob fb8f11b905c53e3bbd65bf9fcdbfb1c57f903720, src/main/java/com/akoma/error/BookingNotFoundException.java blob e7d46603f87a29de45a21a1a51aab56fffe74e0e, src/main/java/com/akoma/error/ClassFullException.java blob 4cfee67c3c6ebc88f944b8f45e020e8f15ff6b08, src/main/java/com/akoma/error/ClassSessionNotFoundException.java blob b27d1bba9dcab5131e2c372d36ed2015dae66452, src/main/java/com/akoma/error/MemberHasLeftException.java blob af106442b701d74d081868572585f4d21f5ba523, src/main/java/com/akoma/model/Booking.java blob 69e68e9ce10150e2519623ac0cb8294709fb805a, src/main/java/com/akoma/model/BookingStatus.java blob e0e682f95d8871047a03fb8e4aa17cead606ad6e, src/test/java/com/akoma/dao/JdbcBookingDaoTest.java blob df9a10fb4d8277789ecc6796441a52b983869084
+Date: 2026-12-10 16:32:42 +0000
+Java: openjdk version "25.0.5.0.2" 2026-10-22 LTS
+Maven: Apache Maven 3.9.16 (2bdd9fddda4b155ebf8000e807eb73fd829a51d5)
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Exit code: 0
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.007 s -- in com.akoma.dao.JdbcBookingDaoTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.341 s -- in com.akoma.dao.JdbcMemberDaoTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.akoma.db.DatabaseSettingsTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.385 s -- in com.akoma.db.TransactionsTest
+[INFO] Tests run: 42, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
