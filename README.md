@@ -39,6 +39,10 @@ See the lab brief for the full list. In short:
    build SQL by pasting values into a string.
 5. Your design rationale and one improvement beyond the brief.
 
+In this repository: the model is [MODEL.md](MODEL.md), the design rationale and the
+improvement (a dispute timeline) are explained in [DESIGN.md](DESIGN.md), and the
+evidence behind each claim is under [docs/evidence/](docs/evidence/).
+
 ## Running the data-access layer and the demo
 
 The database for this repository runs on port 5433 (see `docs/evidence` for the setup
