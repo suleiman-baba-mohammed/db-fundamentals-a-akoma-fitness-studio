@@ -203,6 +203,10 @@ Evidence: `docs/evidence/app/`.
 | Booking a class the member had cancelled gives the same booking back | One booking per member per class, with its history (A6) |
 | The application signs in as `akoma_app`, not the `postgres` superuser; its password is set once with `\password` | A superuser can switch every rule off, the capacity rule included; `akoma_app` can do the front desk's work and nothing more ([evidence](docs/evidence/schema/09-app-role.txt)) |
 | A class session that has started, and every plan, can no longer be changed or removed, and a cancellation keeps its time | Questions 1, 2, 4 and 5 are read from them, so a change rewrote the past with no trace ([evidence](docs/evidence/schema/08-session-and-plan-history.txt)) |
+| The query files send their values as bind parameters (`\bind`), so they need psql 16 or later | A value pasted into the SQL text could change the query; a bind parameter never can ([evidence](docs/evidence/queries/bind-parameters.txt)) |
+| Question 3 counts only members on a plan by the day asked, and not those who have left; the last class shown is the last one up to that day | A member who had not joined yet, or who told the studio they were going, did not stop quietly (A14, [evidence](docs/evidence/queries/question-3-who-can-stop.txt)) |
+| A member's phone may not be only spaces | The desk must be able to reach every member ([evidence](docs/evidence/app/06-refusal-messages-and-failures.txt)) |
+| A refusal's message leaves the member's email out, and a `Member` prints only its number | Messages and printed objects can reach a log, where contact details do not belong |
 
 The full list of changes to the loaded data is in MODEL.md, section 5.
 
