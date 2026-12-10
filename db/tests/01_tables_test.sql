@@ -200,6 +200,14 @@ SELECT pg_temp.expect_accepted('cancelling with a cancellation time',
 SELECT pg_temp.expect_true('a new booking gets booked_at filled in',
     $$SELECT booked_at IS NOT NULL FROM booking WHERE booking_id = 9001$$);
 
+\echo 'the studio''s today'
+-- The connection's own time zone must not change the studio's day. From 15:00 to
+-- midnight UTC, Tokyo is already on the next day while Accra (UTC+0) is not, so a run
+-- in those hours would catch a studio_today() that used the connection's date.
+SET LOCAL TIME ZONE 'Asia/Tokyo';
+SELECT pg_temp.expect_true('studio_today() is the date in Accra, not the connection''s',
+    $$SELECT studio_today() = (now() AT TIME ZONE 'Africa/Accra')::date$$);
+
 ROLLBACK;
 
 \echo 'All table tests passed.'

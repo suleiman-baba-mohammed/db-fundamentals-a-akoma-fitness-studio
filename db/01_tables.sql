@@ -6,6 +6,14 @@
 -- the owner needs that history kept, so nothing may disappear as a side effect of
 -- deleting something else.
 
+-- The studio's today: the date in Accra, whatever time zone the connection uses. Every
+-- rule and statement that needs "today" calls this, so the studio's time zone is
+-- decided in one place.
+CREATE OR REPLACE FUNCTION studio_today() RETURNS date
+LANGUAGE sql STABLE AS $$
+    SELECT (now() AT TIME ZONE 'Africa/Accra')::date;
+$$;
+
 CREATE TABLE member (
     member_id integer GENERATED ALWAYS AS IDENTITY,
     full_name text    NOT NULL,

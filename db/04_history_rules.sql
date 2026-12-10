@@ -91,19 +91,17 @@ CREATE TRIGGER member_note_author
 
 -- A price or plan period added today with a start date in the past would change the
 -- answer to "what did this plan cost, or which plan was this member on, on that date"
--- without changing any existing row. So a new one starts today or later. "Today" is
--- the studio's day in Accra, whatever time zone the connection uses.
+-- without changing any existing row. So a new one starts today or later: the
+-- studio's today (studio_today(), db/01_tables.sql).
 CREATE OR REPLACE FUNCTION refuse_backdating() RETURNS trigger
 LANGUAGE plpgsql AS $$
-DECLARE
-    studio_today date := (now() AT TIME ZONE 'Africa/Accra')::date;
 BEGIN
-    IF NEW.valid_from < studio_today THEN
+    IF NEW.valid_from < studio_today() THEN
         RAISE EXCEPTION USING
             ERRCODE = 'check_violation',
             CONSTRAINT = TG_TABLE_NAME || '_not_backdated',
             MESSAGE = format('a new %s cannot start in the past: %s is before %s',
-                             TG_TABLE_NAME, NEW.valid_from, studio_today);
+                             TG_TABLE_NAME, NEW.valid_from, studio_today());
     END IF;
     RETURN NEW;
 END;

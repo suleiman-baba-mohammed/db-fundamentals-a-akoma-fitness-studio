@@ -30,7 +30,7 @@ public final class JdbcMemberDao implements MemberDao {
             """;
     private static final String INSERT_FIRST_PLAN = """
             INSERT INTO membership (member_id, valid_from, plan_id)
-            SELECT ?, (now() AT TIME ZONE 'Africa/Accra')::date, plan_id
+            SELECT ?, studio_today(), plan_id
             FROM plan
             WHERE code = ?
             """;
@@ -57,10 +57,10 @@ public final class JdbcMemberDao implements MemberDao {
     // Adds nothing when the member has already left by tomorrow, so deleting twice is safe.
     private static final String INSERT_LEAVING = """
             INSERT INTO membership (member_id, valid_from, plan_id)
-            SELECT ?, (now() AT TIME ZONE 'Africa/Accra')::date + 1, plan_id
+            SELECT ?, studio_today() + 1, plan_id
             FROM plan
             WHERE code = 'LEFT'
-              AND NOT member_had_left_on(?, (now() AT TIME ZONE 'Africa/Accra')::date + 1)
+              AND NOT member_had_left_on(?, studio_today() + 1)
             """;
 
     private static final String EMAIL_RULE = "member_email_uk";
