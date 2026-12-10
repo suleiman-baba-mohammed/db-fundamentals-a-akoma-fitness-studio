@@ -23,6 +23,8 @@ import java.util.Optional;
  */
 public final class JdbcMemberDao implements MemberDao {
 
+    // Every read returns these columns, in this order, for read(ResultSet).
+    private static final String MEMBER_COLUMNS = "member_id, full_name, email, phone";
     private static final String INSERT_MEMBER = """
             INSERT INTO member (full_name, email, phone)
             VALUES (?, ?, ?)
@@ -35,20 +37,20 @@ public final class JdbcMemberDao implements MemberDao {
             WHERE code = ?
             """;
     private static final String SELECT_BY_ID = """
-            SELECT member_id, full_name, email, phone
+            SELECT %s
             FROM member
             WHERE member_id = ?
-            """;
+            """.formatted(MEMBER_COLUMNS);
     private static final String SELECT_BY_EMAIL = """
-            SELECT member_id, full_name, email, phone
+            SELECT %s
             FROM member
             WHERE email = ?
-            """;
+            """.formatted(MEMBER_COLUMNS);
     private static final String SELECT_ALL = """
-            SELECT member_id, full_name, email, phone
+            SELECT %s
             FROM member
             ORDER BY member_id
-            """;
+            """.formatted(MEMBER_COLUMNS);
     private static final String UPDATE_MEMBER = """
             UPDATE member
             SET full_name = ?, email = ?, phone = ?
