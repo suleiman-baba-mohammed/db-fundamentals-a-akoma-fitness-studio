@@ -1,6 +1,7 @@
 -- Checks the history rules: every change names a staff member, booking changes are
--- written to booking_audit, history rows are never changed or removed, and every
--- member has a plan when the transaction commits. Runs inside a transaction that is
+-- written to booking_audit, history rows are never changed or removed, a class session
+-- that has started stays as it was, and every member has a plan when the transaction
+-- commits. Runs inside a transaction that is
 -- rolled back.
 --
 -- Run from the repository root, after db/build.sql:
@@ -190,6 +191,72 @@ SELECT pg_temp.expect_refused('a plan change starting yesterday',
     '23514', 'membership_not_backdated');
 SELECT pg_temp.expect_accepted('a plan change starting tomorrow',
     $$INSERT INTO membership (member_id, valid_from, plan_id) VALUES (9002, current_date + 1, 9001)$$);
+
+\echo 'plans are only ever added'
+SELECT pg_temp.expect_refused('renaming a plan',
+    $$UPDATE plan SET code = 'TEST_GOLD' WHERE plan_id = 9001$$,
+    '23001', 'plan_insert_only');
+SELECT pg_temp.expect_refused('changing how a plan is billed',
+    $$UPDATE plan SET billing = 'per week' WHERE plan_id = 9001$$,
+    '23001', 'plan_insert_only');
+SELECT pg_temp.expect_refused('deleting a plan nobody uses',
+    $$INSERT INTO plan (plan_id, code, billing) OVERRIDING SYSTEM VALUE
+      VALUES (9002, 'TEST_UNUSED', 'per month');
+      DELETE FROM plan WHERE plan_id = 9002$$,
+    '23001', 'plan_insert_only');
+-- 0A000 is feature_not_supported: a table other tables point at cannot be truncated.
+SELECT pg_temp.expect_refused('emptying the plan table',
+    $$TRUNCATE plan$$,
+    '0A000', NULL);
+
+\echo 'a class session that has started keeps its history'
+-- Session 9001 started on 2025-03-03. Session 9005 is next week.
+INSERT INTO class_session (session_id, class_type_id, trainer_id, starts_at, capacity)
+OVERRIDING SYSTEM VALUE
+VALUES (9005, 9001, 9001, now() + interval '7 days', 8);
+INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
+VALUES (9002, 'Daniel K.');
+SELECT pg_temp.expect_refused('changing the capacity of a session that has started',
+    $$UPDATE class_session SET capacity = 20 WHERE session_id = 9001$$,
+    '23001', 'class_session_started_unchanged');
+SELECT pg_temp.expect_refused('changing the trainer of a session that has started',
+    $$UPDATE class_session SET trainer_id = 9002 WHERE session_id = 9001$$,
+    '23001', 'class_session_started_unchanged');
+SELECT pg_temp.expect_refused('moving a session that has started',
+    $$UPDATE class_session SET starts_at = starts_at + interval '30 minutes'
+      WHERE session_id = 9001$$,
+    '23001', 'class_session_started_unchanged');
+SELECT pg_temp.expect_refused('removing a session that has started, though nobody booked it',
+    $$INSERT INTO class_session (session_id, class_type_id, trainer_id, starts_at, capacity)
+      OVERRIDING SYSTEM VALUE
+      VALUES (9006, 9001, 9001, now() - interval '1 day', 8);
+      DELETE FROM class_session WHERE session_id = 9006$$,
+    '23001', 'class_session_started_unchanged');
+SELECT pg_temp.expect_accepted('the capacity rule''s update, which changes nothing',
+    $$UPDATE class_session SET capacity = capacity WHERE session_id = 9001$$);
+SELECT pg_temp.expect_accepted('changing a session still to come',
+    $$UPDATE class_session SET capacity = 10, trainer_id = 9002,
+                               starts_at = starts_at + interval '1 hour'
+      WHERE session_id = 9005$$);
+SELECT pg_temp.expect_refused('moving a session still to come into the past',
+    $$UPDATE class_session SET starts_at = now() - interval '1 day' WHERE session_id = 9005$$,
+    '23001', 'class_session_not_moved_to_past');
+SELECT pg_temp.expect_accepted('removing a session still to come that nobody booked',
+    $$DELETE FROM class_session WHERE session_id = 9005$$);
+SELECT pg_temp.expect_refused('emptying the class session table',
+    $$TRUNCATE class_session$$,
+    '0A000', NULL);
+
+\echo 'a cancellation keeps its time'
+INSERT INTO booking (booking_id, member_id, session_id) OVERRIDING SYSTEM VALUE
+VALUES (9005, 9001, 9001);
+SELECT pg_temp.expect_accepted('cancelling a booking',
+    $$UPDATE booking SET status = 'cancelled', cancelled_at = now() WHERE booking_id = 9005$$);
+SELECT pg_temp.expect_refused('changing when a cancelled booking was cancelled',
+    $$UPDATE booking SET cancelled_at = cancelled_at + interval '1 day' WHERE booking_id = 9005$$,
+    '23001', 'booking_cancelled_at_unchanged');
+SELECT pg_temp.expect_accepted('booking the class again',
+    $$UPDATE booking SET status = 'booked', cancelled_at = NULL WHERE booking_id = 9005$$);
 
 \echo 'every member has a plan'
 -- SET CONSTRAINTS ... IMMEDIATE runs the commit-time check at once, so a test can see

@@ -7,10 +7,12 @@
 --     taken from the setting akoma.staff_id, or it is refused;
 --   - every new booking and every change to its status or session is written to
 --     booking_audit;
---   - prices, plan periods, notes and audit rows are only ever added;
+--   - plans, prices, plan periods, notes and audit rows are only ever added;
 --   - a new price or plan period starts today or later, never in the past;
+--   - a class session that has started is never changed or removed, and no session
+--     is moved to a time that has already passed;
 --   - a booking is never deleted, never moves to another member, and keeps the time
---     it was made;
+--     it was made and, while it stays cancelled, the time it was cancelled;
 --   - every member has at least one plan period when the transaction commits.
 --
 -- A client names the staff member once per transaction, before its changes:
@@ -214,6 +216,53 @@ CREATE TRIGGER booking_audit_insert_only_truncate
     BEFORE TRUNCATE ON booking_audit
     FOR EACH STATEMENT EXECUTE FUNCTION refuse_rewriting_history();
 
+-- A plan's code and billing are how every past plan period and price is read (questions
+-- 4 and 5), so renaming a plan would rewrite them. A new plan is a new row. TRUNCATE
+-- needs no trigger here or on class_session: the foreign keys pointing at both refuse it.
+CREATE TRIGGER plan_insert_only
+    BEFORE UPDATE OR DELETE ON plan
+    FOR EACH ROW EXECUTE FUNCTION refuse_rewriting_history();
+
+-- A session that has started is the record of a class that took place: how full it was
+-- (question 1) and who taught it (question 2) are read from it. So once it has started
+-- it is never changed or removed. A session still to come can be changed, but not moved
+-- to a time that has already passed, which would add to the past in the same way.
+CREATE OR REPLACE FUNCTION class_session_keep_history() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.starts_at <= now() THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'restrict_violation',
+            CONSTRAINT = 'class_session_started_unchanged',
+            MESSAGE = format('class session %s has started, so %s is refused',
+                             OLD.session_id, TG_OP);
+    END IF;
+    IF TG_OP = 'UPDATE' AND NEW.starts_at <= now() THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'restrict_violation',
+            CONSTRAINT = 'class_session_not_moved_to_past',
+            MESSAGE = format('class session %s cannot be moved to %s, which has passed',
+                             OLD.session_id, NEW.starts_at);
+    END IF;
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- The capacity rule (db/02_capacity_rule.sql) updates a session's row without changing
+-- it, to make competing bookings wait their turn, so only an update that changes
+-- something is checked.
+CREATE TRIGGER class_session_history_unchanged
+    BEFORE UPDATE ON class_session
+    FOR EACH ROW
+    WHEN (OLD.* IS DISTINCT FROM NEW.*)
+    EXECUTE FUNCTION class_session_keep_history();
+CREATE TRIGGER class_session_history_not_removed
+    BEFORE DELETE ON class_session
+    FOR EACH ROW EXECUTE FUNCTION class_session_keep_history();
+
 -- The time a booking was made is the database's clock, never the client's, so it can
 -- be trusted in a dispute about who booked first.
 CREATE OR REPLACE FUNCTION booking_stamp_booked_at() RETURNS trigger
@@ -241,11 +290,18 @@ BEGIN
             MESSAGE = format('booking %s belongs to member %s and cannot move to another member',
                              OLD.booking_id, OLD.member_id);
     END IF;
-    IF TG_OP = 'UPDATE' THEN
+    IF TG_OP = 'UPDATE' AND OLD.booked_at IS DISTINCT FROM NEW.booked_at THEN
         RAISE EXCEPTION USING
             ERRCODE = 'restrict_violation',
             CONSTRAINT = 'booking_booked_at_unchanged',
             MESSAGE = format('the time booking %s was made cannot be changed', OLD.booking_id);
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'restrict_violation',
+            CONSTRAINT = 'booking_cancelled_at_unchanged',
+            MESSAGE = format('the time booking %s was cancelled cannot be changed',
+                             OLD.booking_id);
     END IF;
     RAISE EXCEPTION USING
         ERRCODE = 'restrict_violation',
@@ -269,6 +325,14 @@ CREATE TRIGGER booking_booked_at_unchanged
     BEFORE UPDATE OF booked_at ON booking
     FOR EACH ROW
     WHEN (OLD.booked_at IS DISTINCT FROM NEW.booked_at)
+    EXECUTE FUNCTION booking_keep_history();
+-- Cancelling and booking again stay possible, and booking_audit records both; only the
+-- time of a cancellation that still stands is fixed.
+CREATE TRIGGER booking_cancelled_at_unchanged
+    BEFORE UPDATE OF cancelled_at ON booking
+    FOR EACH ROW
+    WHEN (OLD.status = 'cancelled' AND NEW.status = 'cancelled'
+          AND OLD.cancelled_at IS DISTINCT FROM NEW.cancelled_at)
     EXECUTE FUNCTION booking_keep_history();
 
 -- Checked when the transaction commits rather than after each statement, so a new

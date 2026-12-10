@@ -12,7 +12,8 @@
 BEGIN;
 
 -- Session 9001 has 2 places; session 9002 has 1. Ids from 9001 up are never reached
--- by the studio's own data.
+-- by the studio's own data. Both are next week, because a session that has started
+-- can no longer have its capacity changed (db/04_history_rules.sql).
 INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Ama Darko', 'test.ama@example.com', '0244332211'),
        (9002, 'Kwame Owusu', 'test.kwame@example.com', '0201234567'),
@@ -27,8 +28,8 @@ INSERT INTO class_type (class_type_id, name, default_capacity) OVERRIDING SYSTEM
 VALUES (9001, 'Test Strength', 8);
 INSERT INTO class_session (session_id, class_type_id, trainer_id, starts_at, capacity)
 OVERRIDING SYSTEM VALUE
-VALUES (9001, 9001, 9001, '2025-02-07 12:00+00', 2),
-       (9002, 9001, 9001, '2025-02-12 07:00+00', 1);
+VALUES (9001, 9001, 9001, now() + interval '7 days', 2),
+       (9002, 9001, 9001, now() + interval '8 days', 1);
 
 \echo 'filling a session'
 SELECT pg_temp.expect_accepted('first of two places',
