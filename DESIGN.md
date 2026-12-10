@@ -167,7 +167,9 @@ It was chosen over two other candidates:
 
 ## 5. The data-access layer
 
-The Java layer (`src/main/java/com/akoma`) covers members and bookings.
+The Java layer (`src/main/java/com/akoma`) covers members and bookings, and puts
+classes on the timetable for the demo and the tests through a small `ClassSessionDao`,
+so every statement lives in the data-access layer and exists once.
 
 - **Parameters only.** Every statement is fixed text with `?` placeholders; no value is
   ever joined into SQL.

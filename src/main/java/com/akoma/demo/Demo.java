@@ -1,7 +1,9 @@
 package com.akoma.demo;
 
 import com.akoma.dao.BookingDao;
+import com.akoma.dao.ClassSessionDao;
 import com.akoma.dao.JdbcBookingDao;
+import com.akoma.dao.JdbcClassSessionDao;
 import com.akoma.dao.JdbcMemberDao;
 import com.akoma.dao.MemberDao;
 import com.akoma.db.DataAccessException;
@@ -39,17 +41,19 @@ public final class Demo {
     private final Transactions transactions;
     private final MemberDao members;
     private final BookingDao bookings;
+    private final ClassSessionDao classSessions;
     private final PrintStream out;
     private final String runId;
     private final StaffId staff;
     // The classes this run scheduled, by session number, as the desk would name them.
     private final Map<Integer, String> classNames = new HashMap<>();
 
-    Demo(Transactions transactions, MemberDao members, BookingDao bookings, PrintStream out,
-         String runId, StaffId staff) {
+    Demo(Transactions transactions, MemberDao members, BookingDao bookings,
+         ClassSessionDao classSessions, PrintStream out, String runId, StaffId staff) {
         this.transactions = transactions;
         this.members = members;
         this.bookings = bookings;
+        this.classSessions = classSessions;
         this.out = out;
         this.runId = runId;
         this.staff = staff;
@@ -62,11 +66,13 @@ public final class Demo {
             Transactions transactions =
                     new Transactions(new DriverManagerConnectionSource(settings));
             String runId = Long.toString(Instant.now().getEpochSecond());
-            new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(), System.out,
-                    runId, staffFromEnvironment(environment)).run();
-        } catch (IllegalStateException | DataAccessException failure) {
-            // A missing setting or an unreachable database: one line saying what to fix,
-            // not a stack trace, and an exit code a script can check.
+            new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(),
+                    new JdbcClassSessionDao(), System.out, runId,
+                    staffFromEnvironment(environment)).run();
+        } catch (IllegalArgumentException | IllegalStateException | DataAccessException failure) {
+            // A missing setting, a database without the seed's trainers and class types,
+            // or an unreachable database: one line saying what to fix, not a stack trace,
+            // and an exit code a script can check.
             System.err.println("The demo stopped: " + failure.getMessage());
             System.exit(1);
         }
@@ -103,10 +109,12 @@ public final class Demo {
         showMember(afia);
 
         step("2. The front desk puts a 2-place Yoga class and a Spin class on the timetable");
-        int yoga = save(c -> DemoClasses.schedule(c, "Yoga", "Comfort A.", 10, 2));
-        int spin = save(c -> DemoClasses.schedule(c, "Spin", "Daniel K.", 12, 12));
-        classNames.put(yoga, read(c -> DemoClasses.describe(c, yoga)));
-        classNames.put(spin, read(c -> DemoClasses.describe(c, spin)));
+        int yoga = save(c ->
+                classSessions.scheduleOnFirstFreeEvening(c, "Yoga", "Comfort A.", 10, 2));
+        int spin = save(c ->
+                classSessions.scheduleOnFirstFreeEvening(c, "Spin", "Daniel K.", 12, 12));
+        classNames.put(yoga, read(c -> classSessions.describe(c, yoga)));
+        classNames.put(spin, read(c -> classSessions.describe(c, spin)));
         out.println("   " + className(yoga) + " and " + className(spin) + ":");
         out.println("   each trainer's first free evening from 10 and 12 days ahead");
 

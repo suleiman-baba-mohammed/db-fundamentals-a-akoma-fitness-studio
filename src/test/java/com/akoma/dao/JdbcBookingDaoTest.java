@@ -34,6 +34,7 @@ class JdbcBookingDaoTest {
     private static final int NO_SUCH_ID = 999_999;
 
     private final BookingDao bookings = new JdbcBookingDao();
+    private final ClassSessionDao classSessions = new JdbcClassSessionDao();
     private RolledBackConnection database;
     private Connection connection;
     private int twoPlaceYoga;
@@ -43,8 +44,10 @@ class JdbcBookingDaoTest {
     void open() throws SQLException {
         database = new RolledBackConnection();
         connection = database.connection();
-        twoPlaceYoga = TestClasses.schedule(database, "Yoga", 10, 2);
-        laterSpin = TestClasses.schedule(database, "Spin", 12, 12);
+        twoPlaceYoga = classSessions.scheduleOnFirstFreeEvening(
+                connection, "Yoga", "Comfort A.", 10, 2);
+        laterSpin = classSessions.scheduleOnFirstFreeEvening(
+                connection, "Spin", "Comfort A.", 12, 12);
     }
 
     @AfterEach
