@@ -45,9 +45,11 @@ BEGIN
 END;
 $$;
 
--- The author and time of a new row are always taken from the database, never from the
--- client, so a client cannot record a change in someone else's name or at another time.
--- A staff id that does not exist is refused by the column's foreign key.
+-- The author and time of a new row are always set here, never taken from the row the
+-- client sends, so a client cannot fill in the author column or backdate the time. The
+-- author is the staff member the client named for the transaction: the database checks
+-- that one was named and exists (the column's foreign key), not that it was really them
+-- (DESIGN.md, known limits).
 CREATE OR REPLACE FUNCTION plan_price_name_author() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

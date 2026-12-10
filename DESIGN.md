@@ -225,3 +225,8 @@ exists.
 8. **Trainer and class-type names can be corrected.** A name is a label behind an id,
    like a member's details (A19): fixing a misspelt name changes how the past reads,
    not who taught a class or which class ran.
+9. **The staff member behind a change is named, not proven.** Each transaction names
+   its staff member with `akoma.staff_id`, and the database refuses a change with no
+   name or an unknown one, but it cannot tell whether the person at the keyboard is the
+   one named: the front desk has no sign-in of its own. With one, each staff member
+   would get their own database role, and the name would come from the role.
