@@ -1,0 +1,72 @@
+Commands, run from the repository root:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  psql -h localhost -p 5433 -U postgres -d akoma -f db/queries/business_questions.sql
+Code: on top of commit 6b966af, uncommitted: db/queries/business_questions.sql blob 270f7b442454695ba0250c84520d3ad0821adbbf
+Date: 2026-12-10 10:53:46 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Build exit code: 0
+Query exit code: 0
+
+1. How full was each class last month?
+  class   |   starts_at_accra   |   trainer    | booked | capacity | percent_full 
+----------+---------------------+--------------+--------+----------+--------------
+ HIIT     | 2025-02-03 07:00:00 | Daniel K.    |      5 |       10 |         50.0
+ Pilates  | 2025-02-04 12:00:00 | Comfort A.   |      5 |        8 |         62.5
+ Yoga     | 2025-02-05 18:00:00 | Comfort A.   |      9 |       12 |         75.0
+ Spin     | 2025-02-06 07:00:00 | Daniel K.    |      5 |       10 |         50.0
+ Strength | 2025-02-07 12:00:00 | Priscilla O. |      8 |        8 |        100.0
+ Yoga     | 2025-02-10 12:00:00 | Comfort A.   |      5 |       12 |         41.7
+ Spin     | 2025-02-11 18:00:00 | Daniel K.    |      2 |       10 |         20.0
+ Strength | 2025-02-12 07:00:00 | Priscilla O. |      2 |        8 |         25.0
+ HIIT     | 2025-02-13 12:00:00 | Daniel K.    |      5 |       10 |         50.0
+ Pilates  | 2025-02-14 18:00:00 | Comfort A.   |      5 |        8 |         62.5
+ Strength | 2025-02-17 18:00:00 | Priscilla O. |      5 |        8 |         62.5
+ HIIT     | 2025-02-18 07:00:00 | Daniel K.    |      4 |       10 |         40.0
+ Pilates  | 2025-02-19 12:00:00 | Comfort A.   |      4 |        8 |         50.0
+ Yoga     | 2025-02-20 18:00:00 | Comfort A.   |      4 |       12 |         33.3
+ Spin     | 2025-02-21 07:00:00 | Daniel K.    |      3 |       10 |         30.0
+ Pilates  | 2025-02-24 07:00:00 | Comfort A.   |      6 |        8 |         75.0
+ Yoga     | 2025-02-25 12:00:00 | Comfort A.   |      6 |       12 |         50.0
+ Spin     | 2025-02-26 18:00:00 | Daniel K.    |      3 |       10 |         30.0
+ Strength | 2025-02-27 07:00:00 | Priscilla O. |      5 |        8 |         62.5
+(19 rows)
+
+2. Which trainers are the most booked?
+ place |   trainer    | bookings | sessions_led 
+-------+--------------+----------+--------------
+     1 | Comfort A.   |       44 |            8
+     2 | Daniel K.    |       27 |            7
+     3 | Priscilla O. |       20 |            4
+(3 rows)
+
+3. Which members have quietly stopped coming?
+ full_name  |        email        |   phone    |  last_class_accra   
+------------+---------------------+------------+---------------------
+ Abena Osei | abena.o@example.com | 0209990003 | 2025-01-20 07:00:00
+ Kojo Anane | kojo.a@example.com  | 0201110002 | 2025-01-20 07:00:00
+(2 rows)
+
+4. A member's booking history, for a disputed charge.
+ booking_id |  class   |   starts_at_accra   | status | booked_at | cancelled_at | plan_on_date |     plan      |  billing  | price_ghs 
+------------+----------+---------------------+--------+-----------+--------------+--------------+---------------+-----------+-----------
+          2 | HIIT     | 2025-02-03 07:00:00 | booked |           |              | 2025-02-03   | PAY_AS_YOU_GO | per class |     25.00
+          6 | Pilates  | 2025-02-04 12:00:00 | booked |           |              | 2025-02-04   | PAY_AS_YOU_GO | per class |     25.00
+         12 | Yoga     | 2025-02-05 18:00:00 | booked |           |              | 2025-02-05   | PAY_AS_YOU_GO | per class |     25.00
+         87 | Strength | 2025-02-07 12:00:00 | booked |           |              | 2025-02-07   | PAY_AS_YOU_GO | per class |     25.00
+         26 | Yoga     | 2025-02-10 12:00:00 | booked |           |              | 2025-02-10   | MONTHLY       | per month |    200.00
+         40 | Pilates  | 2025-02-14 18:00:00 | booked |           |              | 2025-02-14   | MONTHLY       | per month |    200.00
+         48 | Strength | 2025-02-17 18:00:00 | booked |           |              | 2025-02-17   | MONTHLY       | per month |    200.00
+         51 | HIIT     | 2025-02-18 07:00:00 | booked |           |              | 2025-02-18   | MONTHLY       | per month |    200.00
+         69 | Pilates  | 2025-02-24 07:00:00 | booked |           |              | 2025-02-24   | MONTHLY       | per month |    200.00
+         74 | Yoga     | 2025-02-25 12:00:00 | booked |           |              | 2025-02-25   | MONTHLY       | per month |    200.00
+(10 rows)
+
+5. Which plan was a member on, on a given date?
+  full_name  |  on_date   |  plan   |  billing  | on_plan_since | price_ghs 
+-------------+------------+---------+-----------+---------------+-----------
+ Yaa Boateng | 2025-02-01 | MONTHLY | per month | 2025-01-20    |    200.00
+(1 row)
