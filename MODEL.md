@@ -218,7 +218,8 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
 - **Unclear:** the export puts `member_notes` on each booking row.
 - **Decision:** notes belong to the member, and each note is a row in `MEMBER_NOTE` in the
   same relational database, with when it was written and by whom. Why they stay in the
-  relational database rather than a document store is argued in the design rationale.
+  relational database rather than a document store is argued in the design rationale
+  ([DESIGN.md](DESIGN.md), section 3).
 - **Why:** probe 3c: a member never has more than one distinct note; one session holds up
   to six. Akosua Mensah's knee injury is the same on her HIIT, Pilates and Yoga rows.
   The brief also says "notes on members". A row per note, rather than one notes column on
@@ -399,5 +400,6 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
 ## 6. Where each rule is enforced
 
 The column types, referential actions and the way each rule above is enforced are in the
-schema scripts under [db/](db/), each with its tests. The case for keeping the notes in
-the relational database is in the design rationale.
+schema scripts under [db/](db/), each with its tests. The reasons behind the model, how
+it takes on virtual classes, and the case for keeping the notes in the relational
+database are in the design rationale, [DESIGN.md](DESIGN.md).
