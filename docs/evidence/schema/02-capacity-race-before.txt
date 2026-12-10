@@ -1,0 +1,36 @@
+Command, run from the repository root after db/build.sql:
+  bash db/tests/capacity_race.sh
+Code: on top of commit c4413ee, uncommitted: db/02_capacity_rule.sql blob 97ef5b987609a87cdde627b78568d33097be9a5f (session row locked with SELECT ... FOR UPDATE), db/tests/capacity_race.sh blob 74820770f99b923e2f327bfa6d829f826c8b6be3
+Date: 2026-12-09 12:22:22 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+Exit code: 0
+
+== READ COMMITTED (PostgreSQL's default)
+Connection A:  
+Connection B: ERROR:  class session 9101 is full: 1 of 1 places taken
+CONTEXT:  PL/pgSQL function booking_enforce_capacity() line 31 at RAISE
+Standing bookings in a 1-place session: 1
+Capacity held
+
+== REPEATABLE READ
+Connection A:  
+Connection B: booking accepted
+Standing bookings in a 1-place session: 2
+OVERBOOKED
+
+== SERIALIZABLE
+Connection A:  
+Connection B: ERROR:  could not serialize access due to read/write dependencies among transactions
+DETAIL:  Reason code: Canceled on identification as a pivot, during write.
+HINT:  The transaction might succeed if retried.
+Standing bookings in a 1-place session: 1
+Capacity held
+
+== Control: READ COMMITTED, trigger without the session-row lock
+Connection A:  
+Connection B: booking accepted
+Standing bookings in a 1-place session: 2
+OVERBOOKED

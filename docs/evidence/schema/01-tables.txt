@@ -1,0 +1,74 @@
+Commands, run from the repository root:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/01_tables_test.sql
+Code: on top of commit ffe69c4, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/04_history_rules.sql blob 6805d54635a95d69e2912874cb086919efdebf28, db/tests/01_tables_test.sql blob e828259bd00134977fe7adf9f0d33d52af5804de, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 10:45:25 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Build exit code: 0
+Test exit code: 0
+Test output:
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+BEGIN
+INSERT 0 3
+INSERT 0 1
+SET
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 2
+member
+PASS upper-case email: refused with 23514 member_email_lower_case_ck
+PASS email already used: refused with 23505 member_email_uk
+PASS email without @: refused with 23514 member_email_shape_ck
+PASS blank name: refused with 23514 member_full_name_not_blank_ck
+PASS deleting a member who has a plan history: refused with 23503 membership_member_fk
+PASS deleting a member who has bookings: refused with 23503 booking_member_fk
+plan and plan_price
+PASS plan code already used: refused with 23505 plan_code_uk
+PASS lower-case plan code: refused with 23514 plan_code_upper_case_ck
+PASS price of zero: refused with 23514 plan_price_positive_ck
+PASS two prices starting the same day: refused with 23505 plan_price_pk
+PASS price for a plan that does not exist: refused with 23503 plan_price_plan_fk
+PASS deleting a plan that has prices: refused with 23503 plan_price_plan_fk
+membership
+PASS two plans starting the same day for one member: refused with 23505 membership_pk
+PASS membership of a plan that does not exist: refused with 23503 membership_plan_fk
+class_type and class_session
+PASS class type with no places: refused with 23514 class_type_default_capacity_positive_ck
+PASS session with no places: refused with 23514 class_session_capacity_positive_ck
+PASS session with no trainer: refused with 23502
+PASS trainer leading two sessions at the same time: refused with 23505 class_session_trainer_start_uk
+PASS unknown delivery mode: refused with 23514 class_session_delivery_mode_ck
+PASS virtual session without a join link: refused with 23514 class_session_virtual_has_link_ck
+PASS in-person session with a join link: refused with 23514 class_session_link_only_when_virtual_ck
+PASS deleting a session that has bookings: refused with 23503 booking_session_fk
+booking
+PASS same member booked twice into one session: refused with 23505 booking_member_session_uk
+PASS unknown status: refused with 23514 booking_status_ck
+PASS cancelled without a cancellation time: refused with 23514 booking_cancelled_at_matches_status_ck
+PASS cancellation time on a booking that stands: refused with 23514 booking_cancelled_at_matches_status_ck
+PASS cancelled before it was booked: refused with 23514 booking_cancelled_after_booked_ck
+member_note
+PASS blank note: refused with 23514 member_note_not_blank_ck
+PASS note about a member who does not exist: refused with 23503 member_note_member_fk
+PASS note written by staff who do not exist: refused with 23503 member_note_written_by_fk
+PASS deleting a member who has notes: refused with 23503 member_note_member_fk
+PASS a second note beside the first: accepted
+PASS both notes are kept
+PASS a new note gets written_at filled in
+allowed rows
+PASS virtual session with a join link: accepted
+PASS cancelling with a cancellation time: accepted
+PASS a new booking gets booked_at filled in
+ROLLBACK
+All table tests passed.

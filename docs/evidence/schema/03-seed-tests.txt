@@ -1,0 +1,40 @@
+Commands, run from the repository root:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+  psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/03_seed_test.sql
+Code: on top of commit ffe69c4, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/04_history_rules.sql blob 6805d54635a95d69e2912874cb086919efdebf28, db/tests/03_seed_test.sql blob c4603ea095bbd544d8ba5eaea17890213eb40f6d, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 10:45:27 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Build exit code: 0
+Test exit code: 0
+Test output:
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+BEGIN
+row counts
+PASS 11 members: Kwame Owusu once, not twice
+PASS 6 notes, one for each member who has one
+PASS 20 class sessions, 5 class types, 3 trainers
+PASS 3 plans, each with one price
+PASS 93 of the 95 bookings loaded
+refused bookings
+PASS booking 95, Kwame Owusu's second Pilates booking, not loaded
+PASS booking 94, the ninth in an 8-place session, not loaded
+PASS Strength on 2025-02-07 12:00 Accra time holds 8 bookings for 8 places
+PASS no session holds more bookings than its capacity
+PASS new bookings are numbered after 95, the highest exported number
+plan history
+PASS Kwame Owusu: PAY_AS_YOU_GO from 2025-01-20, MONTHLY from 2025-02-10
+PASS Yaa Boateng moved from MONTHLY to CLASS_PACK on 2025-02-14, recorded by the owner
+PASS every member's first plan starts on 2025-01-20, with no author
+PASS every member has a plan
+unknown values stay unknown
+PASS imported bookings have no booked_at
+PASS imported notes have no date or author
+PASS imported prices have no author or time
+ROLLBACK
+All seed tests passed.

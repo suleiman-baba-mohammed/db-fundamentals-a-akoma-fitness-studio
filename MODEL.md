@@ -3,7 +3,8 @@
 This file holds the conceptual and logical model of the database that replaces the
 studio's spreadsheets, and the log of everything the brief and the data left unclear,
 with the decision taken and the reason. It was written after loading the raw exports
-and measuring their problems, and before any schema was written.
+and measuring their problems, and first committed before any schema was written; it is
+kept in step with the schema as later decisions are made.
 
 The problems the model has to solve are measured in
 [docs/evidence/before/02-probes.txt](docs/evidence/before/02-probes.txt), produced by
@@ -14,14 +15,15 @@ The problems the model has to solve are measured in
 
 | Need from the brief | How the model meets it |
 |---|---|
-| A class can never be booked past its capacity | Each class session holds its own capacity; the schema must refuse the booking that would exceed it (mechanism chosen in the schema step) |
+| A class can never be booked past its capacity | Each class session holds its own capacity; the database refuses the booking that would exceed it ([db/02_capacity_rule.sql](db/02_capacity_rule.sql)) |
 | How full each class was, including empty ones | Class sessions exist on their own, not only as columns of a booking |
 | Members who stopped coming, including those who never booked | Members exist on their own, not only as columns of a booking |
 | Which plan a member was on at any past date | `membership`: one row per period a member is on a plan; nothing is overwritten |
 | Who changed a price, and when | `plan_price`: one row per price, never updated, each naming who set it and when |
-| Who changed a booking, and when | `booking_audit`: one row per change to a booking, with the old and new values, who and when |
+| Who changed a booking, and when | `booking_audit`: one row per new booking and per change to one, with the old and new status and session, who and when |
 | A member's full booking history for a dispute | Bookings are cancelled, never deleted, so they stay in the history |
 | Virtual classes are coming | A class session has a delivery mode; a virtual class is a new row, not a new table |
+| Free-form notes on members (injuries, preferences, goals) | `member_note`: one row per note, kept with when it was written and by whom, so a new note never overwrites an old one |
 
 ## 2. Conceptual model
 
@@ -39,7 +41,9 @@ erDiagram
     STAFF |o--o{ MEMBERSHIP : records
     STAFF |o--o{ PLAN_PRICE : sets
     BOOKING ||--o{ BOOKING_AUDIT : "is traced by"
-    STAFF |o--o{ BOOKING_AUDIT : "is named in"
+    STAFF ||--o{ BOOKING_AUDIT : "is named in"
+    MEMBER ||--o{ MEMBER_NOTE : "is described by"
+    STAFF |o--o{ MEMBER_NOTE : writes
 ```
 
 Read in both directions:
@@ -52,11 +56,13 @@ Read in both directions:
   for exactly one member.
 - A plan is held in zero or many memberships; each membership is of exactly one plan.
 - A plan is priced by one or many prices over time; each price belongs to exactly one plan.
-- A staff member records zero or many memberships, sets zero or many prices and is named
-  in zero or many booking changes; each of those names at most one staff member (zero
-  where the old records do not say who, see A10).
+- A staff member records zero or many memberships, sets zero or many prices and writes
+  zero or many notes; each of those names at most one staff member (zero where the old
+  records do not say who, see A10 and A16).
 - A booking is traced by zero or many audit rows; each audit row is about exactly one
-  booking.
+  booking and names exactly one staff member, because booking changes are recorded only
+  once the database is in use, and every change from then on names who made it (A17).
+- A member is described by zero or many notes; each note is about exactly one member.
 
 ## 3. Logical model
 
@@ -71,7 +77,6 @@ erDiagram
         text full_name
         text email UK "stored lower case"
         text phone
-        text notes "free-form; storage decided in the design rationale"
     }
     PLAN {
         int plan_id PK
@@ -126,11 +131,19 @@ erDiagram
     BOOKING_AUDIT {
         int audit_id PK
         int booking_id FK
-        text operation "insert, update"
+        text old_status "empty when the booking is new"
+        text new_status
+        int old_session_id "empty when the booking is new"
+        int new_session_id
         datetime changed_at
-        int changed_by_staff_id FK
-        text old_values
-        text new_values
+        int changed_by_staff_id FK "required"
+    }
+    MEMBER_NOTE {
+        int note_id PK
+        int member_id FK
+        text note
+        datetime written_at "unknown for imported notes"
+        int written_by_staff_id FK "unknown for imported notes"
     }
 
     MEMBER ||--o{ BOOKING : makes
@@ -143,7 +156,9 @@ erDiagram
     STAFF |o--o{ MEMBERSHIP : records
     STAFF |o--o{ PLAN_PRICE : sets
     BOOKING ||--o{ BOOKING_AUDIT : "is traced by"
-    STAFF |o--o{ BOOKING_AUDIT : "is named in"
+    STAFF ||--o{ BOOKING_AUDIT : "is named in"
+    MEMBER ||--o{ MEMBER_NOTE : "is described by"
+    STAFF |o--o{ MEMBER_NOTE : writes
 ```
 
 ### Business rules the model carries
@@ -154,9 +169,16 @@ erDiagram
 3. An email belongs to one member, whatever its letter case.
 4. A member's plan on a date is the membership with the latest `valid_from` on or before
    that date. A plan's price on a date is found the same way in `plan_price`.
-5. Memberships and prices are only ever added, never changed or deleted, so the past
-   cannot be rewritten.
+5. Memberships, prices and notes are only ever added, never changed or deleted, and a
+   new membership or price starts today or later, never in the past, so the answer for
+   a past date can never change.
 6. Every session has a trainer. A virtual session has a join link.
+7. Every member has at least one membership. The rule is checked when the transaction
+   commits, so a new member and their first membership can be saved together.
+8. A booking is never deleted, never moves to another member and keeps the time it was
+   made, which the database's clock sets; it is cancelled instead.
+9. Every new price, plan period, note and booking change names the staff member who made
+   it. Only the records imported from the old exports have no author (A10, A16).
 
 ### How it reaches third normal form
 
@@ -164,9 +186,11 @@ The bookings export repeats each member's details on every row (Efua Sarpong's o
 rows) and each class's details on every booking for it (probe 3a, 3b). Splitting by what
 each fact depends on:
 
-- Name, email, phone and notes depend on the member only, so they move to `MEMBER`.
-  Probe 3c shows a member has at most one note across all their classes, while one
-  session holds up to six different notes: the note depends on the member, not the class.
+- Name, email and phone depend on the member only, so they move to `MEMBER`.
+- The note depends on the member, not the class: probe 3c shows a member has at most one
+  note across all their classes, while one session holds up to six different notes. It
+  moves to `MEMBER_NOTE` rather than a column on `MEMBER`, so that a new note is added
+  beside the old one instead of overwriting it (A1).
 - Start time, trainer and capacity depend on the session only, so they move to
   `CLASS_SESSION`.
 - In the export each class name always has the same capacity (probe 3b). That is a
@@ -187,11 +211,14 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
 
 ### A1. Do the notes belong to the member or to the class?
 - **Unclear:** the export puts `member_notes` on each booking row.
-- **Decision:** notes belong to the member. Whether they live in a column, a table or a
-  document store is decided in the design rationale.
+- **Decision:** notes belong to the member, and each note is a row in `MEMBER_NOTE` in the
+  same relational database, with when it was written and by whom. Why they stay in the
+  relational database rather than a document store is argued in the design rationale.
 - **Why:** probe 3c: a member never has more than one distinct note; one session holds up
   to six. Akosua Mensah's knee injury is the same on her HIIT, Pilates and Yoga rows.
-  The brief also says "notes on members".
+  The brief also says "notes on members". A row per note, rather than one notes column on
+  the member, keeps an old note when a new one is written: an injury that has healed is
+  still part of the member's history, which the owner says must never be lost.
 
 ### A2. How many trainers lead a class?
 - **Decision:** exactly one trainer per session; a trainer leads zero or many sessions.
@@ -315,6 +342,23 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
   entity can be added later without changing what exists. None of the five questions
   needs it.
 
+### A16. When was each imported note written, and by whom?
+- **Unclear:** the export repeats each member's note on every booking row, with no date
+  and no author.
+- **Decision:** each member's note is loaded once, with `written_at` and
+  `written_by_staff_id` left empty (unknown).
+- **Why:** the same rule as `booked_at` (A9): an invented date or author would present a
+  guess as a fact. Every note written from now on records both.
+
+### A17. Who is named for changes made after the old records are loaded?
+- **Unclear:** the old records cannot say who made them, but the owner wants to know who
+  changes a price or a booking from now on.
+- **Decision:** the old exports are loaded first, as the database's starting state.
+  After that, every new price, plan period, note and booking change must name the staff
+  member making it, or the database refuses it.
+- **Why:** naming nobody would leave the owner's question unanswered, and naming an
+  invented "data import" person would put a fake person in a table meant for real staff.
+
 ## 5. Changes made to the old data when it is loaded
 
 | Record | Export | Database | Reason |
@@ -324,9 +368,10 @@ Each entry: what was unclear, the decision, and why. Evidence refers to the prob
 | Every email | As typed, e.g. `KWAME.O@example.com` | Lower case | A11 |
 | Plan shown on each booking | The member's plan today | Removed; history comes from memberships | Probe 4 |
 | `booked_at` | Not recorded | Empty for imported bookings | A9 |
+| Member notes | Repeated on every booking row | One note per member, with no date or author | A1, A16 |
 
-## 6. Decided in later steps
+## 6. Where each rule is enforced
 
-- How the capacity rule is enforced in PostgreSQL, the column types, and the referential
-  actions of each foreign key: in the schema.
-- Where the free-form notes are stored: in the design rationale.
+The column types, referential actions and the way each rule above is enforced are in the
+schema scripts under [db/](db/), each with its tests. The case for keeping the notes in
+the relational database is in the design rationale.

@@ -1,0 +1,44 @@
+Command, run from the repository root after db/build.sql:
+  bash db/tests/capacity_race.sh
+Code: on top of commit ffe69c4, uncommitted: db/build.sql blob a14d91e823537d333778c238c6d0ae3d51ebd40a, db/02_capacity_rule.sql blob 7299b2aff6b6b10afdfabe1a0dcedc863588c729, db/04_history_rules.sql blob 6805d54635a95d69e2912874cb086919efdebf28, db/tests/capacity_race.sh blob 69dbdcb962c91e64ab43dfba15bd67e6375b4861 (session row written with UPDATE ... SET capacity = capacity; history rules in force)
+Date: 2026-12-10 10:45:43 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+Exit code: 0
+
+== READ COMMITTED (PostgreSQL's default)
+Connection A: booking accepted
+Connection B: ERROR:  class session 9101 is full: 1 of 1 places taken
+CONTEXT:  PL/pgSQL function booking_enforce_capacity() line 35 at RAISE
+Standing bookings in a 1-place session: 1
+Capacity held
+
+== REPEATABLE READ
+Connection A: booking accepted
+Connection B: ERROR:  could not serialize access due to concurrent update
+CONTEXT:  SQL statement "UPDATE class_session
+    SET capacity = capacity
+    WHERE session_id = NEW.session_id
+    RETURNING capacity"
+PL/pgSQL function booking_enforce_capacity() line 22 at SQL statement
+Standing bookings in a 1-place session: 1
+Capacity held
+
+== SERIALIZABLE
+Connection A: booking accepted
+Connection B: ERROR:  could not serialize access due to concurrent update
+CONTEXT:  SQL statement "UPDATE class_session
+    SET capacity = capacity
+    WHERE session_id = NEW.session_id
+    RETURNING capacity"
+PL/pgSQL function booking_enforce_capacity() line 22 at SQL statement
+Standing bookings in a 1-place session: 1
+Capacity held
+
+== Control: READ COMMITTED, trigger that does not write the session row
+Connection A: booking accepted
+Connection B: booking accepted
+Standing bookings in a 1-place session: 2
+OVERBOOKED
