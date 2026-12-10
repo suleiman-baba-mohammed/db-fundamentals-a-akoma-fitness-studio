@@ -32,7 +32,8 @@ Fundamentals**.
 
 ## Running it
 
-You need PostgreSQL 17 (Docker is the quickest), `psql`, Java 21 or later and Maven 3.9.
+You need PostgreSQL 17 (Docker is the quickest), `psql` 16 or later (the query files
+pass their values with `\bind`), Java 21 or later and Maven 3.9.
 The commands are run from the repository root, in bash; PowerShell equivalents are given
 where they differ.
 
