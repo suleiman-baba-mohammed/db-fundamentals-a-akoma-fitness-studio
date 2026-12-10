@@ -28,49 +28,46 @@ import java.util.Optional;
  */
 public final class JdbcBookingDao implements BookingDao {
 
-    private static final String COLUMNS =
-            "booking_id, member_id, session_id, status, booked_at, cancelled_at";
-
     private static final String REBOOK_CANCELLED = """
             UPDATE booking
             SET status = 'booked', cancelled_at = NULL
             WHERE member_id = ? AND session_id = ? AND status = 'cancelled'
-            RETURNING %s
-            """.formatted(COLUMNS);
+            RETURNING booking_id, member_id, session_id, status, booked_at, cancelled_at
+            """;
     private static final String INSERT_BOOKING = """
             INSERT INTO booking (member_id, session_id)
             VALUES (?, ?)
-            RETURNING %s
-            """.formatted(COLUMNS);
+            RETURNING booking_id, member_id, session_id, status, booked_at, cancelled_at
+            """;
     private static final String SELECT_BY_ID = """
-            SELECT %s
+            SELECT booking_id, member_id, session_id, status, booked_at, cancelled_at
             FROM booking
             WHERE booking_id = ?
-            """.formatted(COLUMNS);
+            """;
     private static final String SELECT_BY_MEMBER = """
-            SELECT %s
+            SELECT booking_id, member_id, session_id, status, booked_at, cancelled_at
             FROM booking
             WHERE member_id = ?
             ORDER BY booking_id
-            """.formatted(COLUMNS);
+            """;
     private static final String SELECT_BY_SESSION = """
-            SELECT %s
+            SELECT booking_id, member_id, session_id, status, booked_at, cancelled_at
             FROM booking
             WHERE session_id = ?
             ORDER BY booking_id
-            """.formatted(COLUMNS);
+            """;
     private static final String MOVE_BOOKING = """
             UPDATE booking
             SET session_id = ?
             WHERE booking_id = ? AND status = 'booked'
-            RETURNING %s
-            """.formatted(COLUMNS);
+            RETURNING booking_id, member_id, session_id, status, booked_at, cancelled_at
+            """;
     private static final String CANCEL_BOOKING = """
             UPDATE booking
             SET status = 'cancelled', cancelled_at = now()
             WHERE booking_id = ? AND status = 'booked'
-            RETURNING %s
-            """.formatted(COLUMNS);
+            RETURNING booking_id, member_id, session_id, status, booked_at, cancelled_at
+            """;
 
     @Override
     public Booking create(Connection connection, int memberId, int sessionId) throws SQLException {

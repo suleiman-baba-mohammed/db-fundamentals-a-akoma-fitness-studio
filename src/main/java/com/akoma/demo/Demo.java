@@ -15,47 +15,74 @@ import com.akoma.model.Member;
 import com.akoma.model.NewMember;
 import java.io.PrintStream;
 import java.time.Instant;
+import java.util.Map;
 
 /**
- * A morning at the front desk, run against the studio's database: Esi signs up a member,
- * books, moves and cancels her classes, and records her leaving, and the database refuses
- * what the studio's rules forbid. Each step is its own transaction and is committed, so a
- * refused step undoes only itself. Nothing saved can be deleted, so each run uses its own
- * emails and classes and can be repeated; db/build.sql returns the database to the seed.
+ * A morning at the front desk, run against the studio's database: the desk signs up a
+ * member, books, moves and cancels her classes, and records her leaving, and the database
+ * refuses what the studio's rules forbid. Each step is its own transaction and is
+ * committed, so a refused step undoes only itself. Nothing saved can be deleted, so each
+ * run uses its own emails and classes and can be repeated; db/build.sql returns the
+ * database to the seed.
  *
- * <p>Run with AKOMA_DB_PASSWORD set: mvn -q compile exec:java
+ * <p>Run with AKOMA_DB_PASSWORD set: mvn -q compile exec:java. The demo acts as Esi
+ * (staff member 1 in the seed) unless AKOMA_STAFF_ID names another.
  */
 public final class Demo {
 
+    static final String STAFF_VARIABLE = "AKOMA_STAFF_ID";
     // Esi at the front desk, from the seed (db/03_seed.sql).
-    private static final StaffId ESI = new StaffId(1);
+    static final StaffId ESI = new StaffId(1);
 
     private final Transactions transactions;
     private final MemberDao members;
     private final BookingDao bookings;
     private final PrintStream out;
     private final String runId;
+    private final StaffId staff;
 
     Demo(Transactions transactions, MemberDao members, BookingDao bookings, PrintStream out,
-         String runId) {
+         String runId, StaffId staff) {
         this.transactions = transactions;
         this.members = members;
         this.bookings = bookings;
         this.out = out;
         this.runId = runId;
+        this.staff = staff;
     }
 
     public static void main(String[] args) {
-        DatabaseSettings settings = DatabaseSettings.fromEnvironment(System.getenv());
+        Map<String, String> environment = System.getenv();
+        DatabaseSettings settings = DatabaseSettings.fromEnvironment(environment);
         Transactions transactions = new Transactions(new DriverManagerConnectionSource(settings));
         String runId = Long.toString(Instant.now().getEpochSecond());
-        new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(), System.out, runId).run();
+        new Demo(transactions, new JdbcMemberDao(), new JdbcBookingDao(), System.out, runId,
+                staffFromEnvironment(environment)).run();
+    }
+
+    /**
+     * The staff member the demo acts as: AKOMA_STAFF_ID when set, otherwise Esi, so the
+     * demo can run against a database whose staff are numbered differently from the seed.
+     */
+    static StaffId staffFromEnvironment(Map<String, String> environment) {
+        String value = environment.get(STAFF_VARIABLE);
+        if (value == null || value.isBlank()) {
+            return ESI;
+        }
+        try {
+            return new StaffId(Integer.parseInt(value.strip()));
+        } catch (IllegalArgumentException notAStaffNumber) {
+            throw new IllegalStateException(
+                    STAFF_VARIABLE + " must be a staff number, such as 1; it is '" + value + "'.",
+                    notAStaffNumber);
+        }
     }
 
     void run() {
-        out.println("Akoma Fitness Studio front desk demo, run " + runId);
+        out.println("Akoma Fitness Studio front desk demo, run " + runId
+                + ", acting as staff member " + staff.value());
 
-        step("1. Esi signs up Adwoa, Yaw and Afia on MONTHLY");
+        step("1. The front desk signs up Adwoa, Yaw and Afia on MONTHLY");
         Member adwoa = save(c -> members.create(c, newMember("Adwoa Mensah", "adwoa")));
         Member yaw = save(c -> members.create(c, newMember("Yaw Darko", "yaw")));
         Member afia = save(c -> members.create(c, newMember("Afia Owusu", "afia")));
@@ -63,7 +90,7 @@ public final class Demo {
         showMember(yaw);
         showMember(afia);
 
-        step("2. Esi puts a 2-place Yoga class and a Spin class on the timetable");
+        step("2. The front desk puts a 2-place Yoga class and a Spin class on the timetable");
         int yoga = save(c -> DemoClasses.schedule(c, "Yoga", "Comfort A.", 10, 2));
         int spin = save(c -> DemoClasses.schedule(c, "Spin", "Daniel K.", 12, 12));
         out.println("   Yoga is class " + yoga + " and Spin is class " + spin
@@ -86,7 +113,7 @@ public final class Demo {
             return null;
         });
 
-        step("6. Esi cancels Adwoa's Spin booking, then records her leaving from tomorrow");
+        step("6. The front desk cancels Adwoa's Spin booking, then records her leaving from tomorrow");
         showBooking(save(c -> bookings.cancel(c, adwoaBooking.id())));
         save(c -> {
             members.delete(c, adwoa.id());
@@ -95,14 +122,15 @@ public final class Demo {
         out.println("   Adwoa has left; her member record is kept: "
                 + read(c -> members.findById(c, adwoa.id())).isPresent());
 
-        step("7. Esi tries to book Adwoa into the Spin class again");
+        step("7. The front desk tries to book Adwoa into the Spin class again");
         attempt(c -> bookings.create(c, adwoa.id(), spin));
 
         step("8. Adwoa's booking history, as the owner would see it in a dispute");
         read(c -> bookings.findByMember(c, adwoa.id())).forEach(this::showBooking);
 
         out.println();
-        out.println("Done. Every saved step names Esi in the history tables.");
+        out.println("Done. Every saved step names staff member " + staff.value()
+                + " in the history tables.");
     }
 
     private NewMember newMember(String fullName, String emailName) {
@@ -111,7 +139,7 @@ public final class Demo {
     }
 
     private <T> T save(TransactionWork<T> work) {
-        return transactions.asStaff(ESI, work);
+        return transactions.asStaff(staff, work);
     }
 
     private <T> T read(TransactionWork<T> work) {
