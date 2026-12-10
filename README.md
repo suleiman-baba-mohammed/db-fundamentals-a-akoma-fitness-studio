@@ -13,7 +13,7 @@ Fundamentals**.
 | Deliverable | Where |
 |---|---|
 | Model: conceptual and logical ERD, ambiguity log | [MODEL.md](MODEL.md) |
-| Schema and seed data | [db/01_tables.sql](db/01_tables.sql) to [db/06_booking_timeline.sql](db/06_booking_timeline.sql), run in order by [db/build.sql](db/build.sql) |
+| Schema and seed data | [db/01_tables.sql](db/01_tables.sql) to [db/07_app_role.sql](db/07_app_role.sql), run in order by [db/build.sql](db/build.sql) |
 | SQL for the business questions, each with a note | [db/queries/business_questions.sql](db/queries/business_questions.sql), answering [BUSINESS_QUESTIONS.md](BUSINESS_QUESTIONS.md) |
 | Java data-access layer and demo | [src/main/java/com/akoma/](src/main/java/com/akoma/), tests in [src/test/java/com/akoma/](src/test/java/com/akoma/) |
 | Design rationale, including virtual classes and where the notes belong | [DESIGN.md](DESIGN.md) |
@@ -43,13 +43,22 @@ docker run --name akoma-db -e POSTGRES_PASSWORD=lab -p 5433:5432 -d postgres:17
 export PGPASSWORD=lab                 # PowerShell: $env:PGPASSWORD = "lab"
 ```
 
+`lab` is a throwaway password for a database on your own machine; use real ones
+anywhere else.
+
 **2. Build the database.** This creates the `akoma` database if it is missing, then
-creates the tables and rules and loads the exports. Run it again at any time to return
-to the seed data.
+creates the tables and rules, loads the exports, and creates `akoma_app`, the role the
+application signs in as. Run it again at any time to return to the seed data.
 
 ```bash
 psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+psql -h localhost -p 5433 -U postgres -d akoma -c "\password akoma_app"
 ```
+
+The second command is needed once: it asks for `akoma_app`'s password (type `lab`
+twice) and sends the server only its hash, so the password is never written in a file.
+`akoma_app` can do the front desk's work but cannot remove history or switch a rule off
+([db/07_app_role.sql](db/07_app_role.sql)); `postgres` owns the tables.
 
 **3. Run the database tests.** Each prints a `PASS` line per check, stops at the first
 failure, and rolls back what it changed.
@@ -76,16 +85,26 @@ The questions take `-v today=`, `-v history_email=`, `-v plan_email=` and
 **5. Run the Java tests and the demo:**
 
 ```bash
-export AKOMA_DB_PASSWORD=lab          # PowerShell: $env:AKOMA_DB_PASSWORD = "lab"
-mvn test                              # every test is rolled back and leaves nothing
-mvn -q compile exec:java              # the front desk demo, which commits its work
+AKOMA_DB_USER=postgres AKOMA_DB_PASSWORD=lab mvn test   # as the owner
+AKOMA_DB_PASSWORD=lab mvn -q compile exec:java           # the front desk demo, as akoma_app
 ```
+
+In PowerShell:
+
+```powershell
+$env:AKOMA_DB_USER = "postgres"; $env:AKOMA_DB_PASSWORD = "lab"; mvn test
+Remove-Item Env:AKOMA_DB_USER; mvn -q compile exec:java
+```
+
+The tests sign in as the owner, because they add test staff members and remove the few
+rows they commit, which `akoma_app` may never do; every other test is rolled back and
+leaves nothing. The demo signs in as `akoma_app` and commits its work.
 
 | Setting | Default | What it is |
 |---|---|---|
-| `AKOMA_DB_PASSWORD` | none: required | The database password |
+| `AKOMA_DB_PASSWORD` | none: required | The password of the user below |
 | `AKOMA_DB_URL` | `jdbc:postgresql://localhost:5433/akoma` | Where the database is |
-| `AKOMA_DB_USER` | `postgres` | The database user |
+| `AKOMA_DB_USER` | `akoma_app` | The database user |
 | `AKOMA_STAFF_ID` | `1` (Esi, front desk) | The staff member the demo acts as |
 
 The demo commits what it does, in the name of a staff member, because nothing a member

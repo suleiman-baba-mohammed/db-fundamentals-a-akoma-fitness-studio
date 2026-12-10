@@ -2,7 +2,8 @@
 -- missing, drops the studio's view and tables (their triggers go with them; functions
 -- are replaced) and runs each script in order: the tables, the capacity rule, the load
 -- of the old exports, the history rules, which apply only to changes made after the
--- load, the rules for a member who leaves, and the dispute timeline.
+-- load, the rules for a member who leaves, the dispute timeline, and the role the
+-- application signs in as.
 --
 -- Run from the repository root:
 --   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
@@ -38,3 +39,4 @@ DROP TABLE IF EXISTS
 \ir 04_history_rules.sql
 \ir 05_member_leaving.sql
 \ir 06_booking_timeline.sql
+\ir 07_app_role.sql

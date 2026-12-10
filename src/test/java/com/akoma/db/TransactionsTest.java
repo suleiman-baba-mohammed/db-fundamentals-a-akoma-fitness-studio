@@ -12,9 +12,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs against the studio's database, built with db/build.sql, and needs
- * AKOMA_DB_PASSWORD set. Rows it commits are staff rows with a name no real staff
- * member has, removed after each test.
+ * Runs against the studio's database, built with db/build.sql, signed in as its owner
+ * (AKOMA_DB_USER=postgres): the rows it commits are staff rows, with a name no real
+ * staff member has, removed after each test, which the application's role may not do.
  */
 class TransactionsTest {
 

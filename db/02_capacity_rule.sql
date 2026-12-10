@@ -8,8 +8,11 @@
 
 -- Refuses a booking that would take a place in a full session. Runs for a new booking,
 -- a cancelled booking made to stand again, and a booking moved to another session.
+-- It runs with its owner's rights (SECURITY DEFINER), because it writes the session
+-- row, which the application's role may not change (db/07_app_role.sql). The fixed
+-- search_path stops a caller's own objects being used in place of the studio's tables.
 CREATE OR REPLACE FUNCTION booking_enforce_capacity() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
     session_capacity integer;
     places_taken     integer;

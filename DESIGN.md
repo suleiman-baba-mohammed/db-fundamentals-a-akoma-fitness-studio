@@ -194,6 +194,7 @@ Evidence: `docs/evidence/app/`.
 | Deleting a member records them leaving from tomorrow | Their history is never lost (A18) |
 | The demo acts as Esi unless `AKOMA_STAFF_ID` names another staff member | Every change must name a real staff member; a database with different staff can still run it |
 | Booking a class the member had cancelled gives the same booking back | One booking per member per class, with its history (A6) |
+| The application signs in as `akoma_app`, not the `postgres` superuser; its password is set once with `\password` | A superuser can switch every rule off, the capacity rule included; `akoma_app` can do the front desk's work and nothing more ([evidence](docs/evidence/schema/09-app-role.txt)) |
 | A class session that has started, and every plan, can no longer be changed or removed, and a cancellation keeps its time | Questions 1, 2, 4 and 5 are read from them, so a change rewrote the past with no trace ([evidence](docs/evidence/schema/08-session-and-plan-history.txt)) |
 
 The full list of changes to the loaded data is in MODEL.md, section 5.

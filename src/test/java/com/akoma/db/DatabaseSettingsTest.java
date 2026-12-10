@@ -16,7 +16,7 @@ class DatabaseSettingsTest {
                 Map.of("AKOMA_DB_PASSWORD", "secret"));
 
         assertEquals("jdbc:postgresql://localhost:5433/akoma", settings.url());
-        assertEquals("postgres", settings.user());
+        assertEquals("akoma_app", settings.user());
         assertEquals("secret", settings.password());
     }
 

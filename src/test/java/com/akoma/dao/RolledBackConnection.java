@@ -14,6 +14,8 @@ import java.sql.SQLException;
  * always rolled back on close. Members, bookings and plan periods can never be deleted,
  * so undoing the whole transaction is the only way a test can leave nothing behind.
  * Changes are made in the name of a test staff member created inside the transaction.
+ * Adding a staff member needs the database's owner, not the application's role, so the
+ * tests are run with AKOMA_DB_USER=postgres.
  */
 final class RolledBackConnection implements AutoCloseable {
 

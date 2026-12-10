@@ -18,8 +18,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs against the studio's database as loaded by db/build.sql and needs
- * AKOMA_DB_PASSWORD set. Every test is rolled back.
+ * Runs against the studio's database as loaded by db/build.sql, signed in as its owner
+ * (see RolledBackConnection). Every test is rolled back.
  */
 class JdbcMemberDaoTest {
 

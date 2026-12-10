@@ -146,8 +146,11 @@ CREATE INDEX booking_audit_new_session_idx ON booking_audit (new_session_id);
 CREATE INDEX booking_audit_changed_by_idx ON booking_audit (changed_by_staff_id);
 
 -- Runs after the change, so a booking the capacity rule refuses leaves no audit row.
+-- It runs with its owner's rights (SECURITY DEFINER), so the application's role can
+-- have an audit row written for it but can never write one itself (db/07_app_role.sql).
+-- The fixed search_path stops a caller's own objects being used in place of the table.
 CREATE OR REPLACE FUNCTION booking_record_change() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
     INSERT INTO booking_audit (booking_id, old_status, new_status, old_session_id,
                                new_session_id, changed_at, changed_by_staff_id)
