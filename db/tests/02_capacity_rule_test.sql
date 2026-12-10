@@ -14,13 +14,13 @@ BEGIN;
 -- Session 9001 has 2 places; session 9002 has 1. Ids from 9001 up are never reached
 -- by the studio's own data.
 INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
-VALUES (9001, 'Ama Darko', 'ama.d@example.com', '0244332211'),
-       (9002, 'Kwame Owusu', 'kwame.o@example.com', '0201234567'),
-       (9003, 'Esi Quaye', 'esi.q@example.com', '0244880007');
+VALUES (9001, 'Ama Darko', 'test.ama@example.com', '0244332211'),
+       (9002, 'Kwame Owusu', 'test.kwame@example.com', '0201234567'),
+       (9003, 'Esi Quaye', 'test.esi@example.com', '0244880007');
 INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Priscilla O.');
 INSERT INTO class_type (class_type_id, name, default_capacity) OVERRIDING SYSTEM VALUE
-VALUES (9001, 'Strength', 8);
+VALUES (9001, 'Test Strength', 8);
 INSERT INTO class_session (session_id, class_type_id, trainer_id, starts_at, capacity)
 OVERRIDING SYSTEM VALUE
 VALUES (9001, 9001, 9001, '2025-02-07 12:00+00', 2),

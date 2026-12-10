@@ -1,0 +1,84 @@
+Command, run from the repository root:
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
+Code: on top of commit 4c77bda, uncommitted: db/build.sql blob 61517012babf7c77cf73f2ad993e3029fcf1ca66, db/03_seed.sql blob 13a1f7157d32642bbd0ecc180a7326f3a2cbf751
+Data: data/class_bookings.csv blob d7b501435cdc5c06ef8cfe5c6209abe3046059e8, data/plans.csv blob a663823cf84ab26a4cba37d58209dbfe5cebb72f, data/plan_changes.csv blob d8af531bc9055070bb4a29f290d70947469c33b5
+Date: 2026-12-10 10:21:34 +0000
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+Build exit code: 0
+Build output:
+You are now connected to database "akoma" as user "postgres".
+DROP TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE TRIGGER
+BEGIN
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+COPY 95
+COPY 3
+COPY 3
+CREATE VIEW
+INSERT 0 2
+SELECT 2
+INSERT 0 3
+INSERT 0 3
+INSERT 0 11
+INSERT 0 6
+INSERT 0 11
+INSERT 0 3
+INSERT 0 3
+INSERT 0 5
+INSERT 0 20
+CREATE TABLE
+DO
+ setval 
+--------
+     95
+(1 row)
+
+Bookings the database refused:
+ booking_id |                                   reason                                   
+------------+----------------------------------------------------------------------------
+         94 | class session 6 is full: 8 of 8 places taken
+         95 | duplicate key value violates unique constraint "booking_member_session_uk"
+(2 rows)
+
+Rows loaded:
+ loaded_table  | row_count 
+---------------+-----------
+ member        |        11
+ member_note   |         6
+ staff         |         2
+ plan          |         3
+ plan_price    |         3
+ membership    |        14
+ trainer       |         3
+ class_type    |         5
+ class_session |        20
+ booking       |        93
+(10 rows)
+
+COMMIT

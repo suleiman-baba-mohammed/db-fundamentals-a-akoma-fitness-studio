@@ -15,18 +15,18 @@ BEGIN;
 -- the studio's own data never reaches, so the tests can name them directly; a plain
 -- insert would take the next identity number, which changes from run to run.
 INSERT INTO member (member_id, full_name, email, phone) OVERRIDING SYSTEM VALUE
-VALUES (9001, 'Kwame Owusu', 'kwame.o@example.com', '0201234567'),
+VALUES (9001, 'Kwame Owusu', 'test.kwame@example.com', '0201234567'),
        -- Has a booking but no plan, so deleting her reaches the booking rule rather
        -- than the plan-history rule.
-       (9002, 'Ama Darko', 'ama.d@example.com', '0244332211'),
+       (9002, 'Ama Darko', 'test.ama@example.com', '0244332211'),
        -- Has only a note, so deleting her reaches the note rule.
-       (9003, 'Akosua Mensah', 'akosua.m@example.com', '0244000111');
+       (9003, 'Akosua Mensah', 'test.akosua@example.com', '0244000111');
 INSERT INTO staff (staff_id, full_name, role) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Esi', 'front desk');
 INSERT INTO member_note (note_id, member_id, note, written_by_staff_id) OVERRIDING SYSTEM VALUE
 VALUES (9001, 9003, 'Knee injury, avoid high-impact moves', 9001);
 INSERT INTO plan (plan_id, code, billing) OVERRIDING SYSTEM VALUE
-VALUES (9001, 'MONTHLY', 'per month');
+VALUES (9001, 'TEST_MONTHLY', 'per month');
 INSERT INTO plan_price (plan_id, valid_from, price_ghs)
 VALUES (9001, '2025-01-20', 200);
 INSERT INTO membership (member_id, valid_from, plan_id)
@@ -34,7 +34,7 @@ VALUES (9001, '2025-01-20', 9001);
 INSERT INTO trainer (trainer_id, full_name) OVERRIDING SYSTEM VALUE
 VALUES (9001, 'Priscilla O.');
 INSERT INTO class_type (class_type_id, name, default_capacity) OVERRIDING SYSTEM VALUE
-VALUES (9001, 'Strength', 8);
+VALUES (9001, 'Test Strength', 8);
 INSERT INTO class_session (session_id, class_type_id, trainer_id, starts_at, capacity)
 OVERRIDING SYSTEM VALUE
 VALUES (9001, 9001, 9001, '2025-02-07 12:00+00', 8);
@@ -45,11 +45,11 @@ VALUES (9001, 9001, 9001),
 \echo 'member'
 SELECT pg_temp.expect_refused('upper-case email',
     $$INSERT INTO member (full_name, email, phone)
-      VALUES ('Kwame Owusu', 'KWAME.O@example.com', '0201234567')$$,
+      VALUES ('Kwame Owusu', 'TEST.KWAME@example.com', '0201234567')$$,
     '23514', 'member_email_lower_case_ck');
 SELECT pg_temp.expect_refused('email already used',
     $$INSERT INTO member (full_name, email, phone)
-      VALUES ('Someone Else', 'kwame.o@example.com', '0200000000')$$,
+      VALUES ('Someone Else', 'test.kwame@example.com', '0200000000')$$,
     '23505', 'member_email_uk');
 SELECT pg_temp.expect_refused('email without @',
     $$INSERT INTO member (full_name, email, phone)
@@ -68,10 +68,10 @@ SELECT pg_temp.expect_refused('deleting a member who has bookings',
 
 \echo 'plan and plan_price'
 SELECT pg_temp.expect_refused('plan code already used',
-    $$INSERT INTO plan (code, billing) VALUES ('MONTHLY', 'per month')$$,
+    $$INSERT INTO plan (code, billing) VALUES ('TEST_MONTHLY', 'per month')$$,
     '23505', 'plan_code_uk');
 SELECT pg_temp.expect_refused('lower-case plan code',
-    $$INSERT INTO plan (code, billing) VALUES ('monthly', 'per month')$$,
+    $$INSERT INTO plan (code, billing) VALUES ('test_monthly', 'per month')$$,
     '23514', 'plan_code_upper_case_ck');
 SELECT pg_temp.expect_refused('price of zero',
     $$INSERT INTO plan_price (plan_id, valid_from, price_ghs)
@@ -101,7 +101,7 @@ SELECT pg_temp.expect_refused('membership of a plan that does not exist',
 
 \echo 'class_type and class_session'
 SELECT pg_temp.expect_refused('class type with no places',
-    $$INSERT INTO class_type (name, default_capacity) VALUES ('Spin', 0)$$,
+    $$INSERT INTO class_type (name, default_capacity) VALUES ('Test Spin', 0)$$,
     '23514', 'class_type_default_capacity_positive_ck');
 SELECT pg_temp.expect_refused('session with no places',
     $$INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity)

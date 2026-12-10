@@ -1,11 +1,11 @@
 Commands, run from the repository root:
   psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql
   psql -h localhost -p 5433 -U postgres -d akoma -At -f db/tests/02_capacity_rule_test.sql
-Code: on top of commit c4413ee, uncommitted: db/build.sql blob 9ee47e8fdef2f101f23f4c438936b2839b5b2f6e, db/02_capacity_rule.sql blob 7299b2aff6b6b10afdfabe1a0dcedc863588c729, db/tests/02_capacity_rule_test.sql blob 29d2b405c0946e2a2034530832cb10035c5da63c, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
-Date: 2026-12-09 12:30:42 +0000
+Code: on top of commit 4c77bda, uncommitted: db/build.sql blob 61517012babf7c77cf73f2ad993e3029fcf1ca66, db/03_seed.sql blob 13a1f7157d32642bbd0ecc180a7326f3a2cbf751, db/tests/02_capacity_rule_test.sql blob 7ff3d26d0772bf46b561c7acf5088ec8da593db2, db/tests/test_helpers.sql blob f182f57453ef92162e17e4d270021b6580ea5f2e
+Date: 2026-12-10 10:21:35 +0000
 Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
-Client: psql (PostgreSQL) 18.7, GNU bash 5.3.15(2)-release
+Client: psql (PostgreSQL) 18.7
 Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
 
 Build exit code: 0
