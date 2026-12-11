@@ -1,0 +1,110 @@
+Commands, run from the repository root (bash, PGPASSWORD=lab), on an empty server:
+  psql -h localhost -p 5433 -U postgres -d postgres -c 'DROP DATABASE IF EXISTS akoma WITH (FORCE)' -c 'DROP ROLE IF EXISTS akoma_app'
+  psql -h localhost -p 5433 -U postgres -d postgres -f db/build.sql, then akoma_app's password (README step 2 uses \password)
+  every db/tests/0*_test.sql and 0*_check.sql; bash db/tests/capacity_race.sh
+  AKOMA_DB_USER=postgres AKOMA_DB_PASSWORD=lab mvn -o -B test
+  AKOMA_DB_PASSWORD=lab mvn -o -q compile exec:java   (as akoma_app; then once with no database)
+Code: commit d1427a6
+Date: 2026-12-10 23:48:40 +0000
+Java: openjdk version "25.0.5.0.2" 2026-10-22 LTS
+Maven: Apache Maven 3.9.16 (2bdd9fddda4b155ebf8000e807eb73fd829a51d5)
+Server: PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Server host: Docker image postgres:17 (container akoma-db) on WSL 2, Ubuntu 26.04, host port 5433
+Client: psql (PostgreSQL) 18.7
+Machine: Windows 11 Pro 10.0.26300, 8 logical CPUs
+
+== The changes, checked in the code
+Statements that schedule a class (generate_series), by file:
+  src/main/java/com/akoma/dao/JdbcClassSessionDao.java:1
+Java statements that work out today in Accra themselves (expected: none):
+  (end of list)
+Uses of studio_today():
+  db/01_tables.sql:1
+  db/04_history_rules.sql:3
+  db/tests/01_tables_test.sql:3
+  src/main/java/com/akoma/dao/JdbcClassSessionDao.java:1
+  src/main/java/com/akoma/dao/JdbcMemberDao.java:4
+  src/test/java/com/akoma/dao/JdbcClassSessionDaoTest.java:1
+  src/test/java/com/akoma/dao/JdbcMemberDaoTest.java:3
+== drop database and role
+DROP DATABASE
+DROP ROLE
+== build
+exit 0
+The studio's day with the connection set to Tokyo (now | studio_today() | the
+connection's current_date): the studio stays on Accra's day while Tokyo has moved on.
+  2026-12-11 08:48:42.474438+09|2026-12-10|2026-12-11
+== akoma_app before its password is set
+psql: error: connection to server at "localhost" (::1), port 5433 failed: FATAL:  password authentication failed for user "akoma_app"
+password set
+== database tests
+db/tests/01_tables_test.sql exit 0, PASS 39, FAIL 0
+db/tests/02_capacity_rule_test.sql exit 0, PASS 16, FAIL 0
+db/tests/03_seed_test.sql exit 0, PASS 17, FAIL 0
+db/tests/04_history_rules_test.sql exit 0, PASS 61, FAIL 0
+db/tests/05_member_leaving_test.sql exit 0, PASS 14, FAIL 0
+db/tests/06_booking_timeline_test.sql exit 0, PASS 10, FAIL 0
+db/tests/07_app_role_test.sql exit 0, PASS 16, FAIL 0
+db/tests/05_business_questions_check.sql exit 0
+db/tests/07_virtual_classes_check.sql exit 0
+== race
+== READ COMMITTED (PostgreSQL's default)
+Standing bookings in a 1-place session: 1
+== REPEATABLE READ
+Standing bookings in a 1-place session: 1
+== SERIALIZABLE
+Standing bookings in a 1-place session: 1
+== Control: READ COMMITTED, trigger that does not write the session row
+Standing bookings in a 1-place session: 2
+OVERBOOKED
+== mvn test
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.789 s -- in com.akoma.dao.JdbcBookingDaoTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.137 s -- in com.akoma.dao.JdbcClassSessionDaoTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.306 s -- in com.akoma.dao.JdbcMemberDaoTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.akoma.db.DatabaseSettingsTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.244 s -- in com.akoma.db.TransactionsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.akoma.demo.DemoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.akoma.model.MemberTest
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+== demo as akoma_app
+Akoma Fitness Studio front desk demo, run 1796946548, acting as staff member 1
+
+1. The front desk signs up Adwoa, Yaw and Afia on MONTHLY
+   Member 22: Adwoa Mensah, demo.adwoa.1796946548@example.com
+   Member 23: Yaw Darko, demo.yaw.1796946548@example.com
+   Member 24: Afia Owusu, demo.afia.1796946548@example.com
+
+2. The front desk puts a 2-place Yoga class and a Spin class on the timetable
+   Yoga on 2026-12-20 at 18:00 (class 67) and Spin on 2026-12-22 at 18:00 (class 68):
+   each trainer's first free evening from 10 and 12 days ahead
+
+3. Adwoa and Yaw book the Yoga class, then Afia tries to
+   Refused: Class session 67 is full.
+   Yoga bookings: 2 (Afia's refused booking left nothing behind)
+
+4. Adwoa moves to the Spin class, which frees her Yoga place for Afia
+   Booking 151: Spin on 2026-12-22 at 18:00 (class 68), booked
+   Booking 154: Yoga on 2026-12-20 at 18:00 (class 67), booked
+
+5. Adwoa asks to leave while still booked for Spin
+   Refused: Member 22 is still booked for a class still to come; cancel those bookings before they leave.
+
+6. The front desk cancels Adwoa's Spin booking, then records her leaving from tomorrow
+   Booking 151: Spin on 2026-12-22 at 18:00 (class 68), cancelled at 2026-12-10T23:49:08.694826Z
+   Adwoa has left; her member record is kept: true
+
+7. The front desk tries to book Adwoa into the Spin class again
+   Refused: Member 22 had left the studio by the day of that class.
+
+8. Adwoa's booking history, as the owner would see it in a dispute
+   Booking 151: Spin on 2026-12-22 at 18:00 (class 68), cancelled at 2026-12-10T23:49:08.694826Z
+
+Done. Every saved step names staff member 1 in the history tables.
+exit 0
+== demo with no database at the address
+Akoma Fitness Studio front desk demo, run 1796946550, acting as staff member 1
+
+1. The front desk signs up Adwoa, Yaw and Afia on MONTHLY
+The demo stopped: SQLSTATE 08001: Connection to localhost:5499 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.
+exit 1

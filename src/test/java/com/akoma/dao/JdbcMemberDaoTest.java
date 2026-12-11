@@ -52,7 +52,7 @@ class JdbcMemberDaoTest {
         assertEquals("MONTHLY", database.queryOne("""
                 SELECT p.code FROM membership AS ms JOIN plan AS p USING (plan_id)
                 WHERE ms.member_id = ?
-                  AND ms.valid_from = (now() AT TIME ZONE 'Africa/Accra')::date
+                  AND ms.valid_from = studio_today()
                 """, String.class, adwoa.id()));
         // The commit-time rule that every member has a plan, checked now.
         try (var check = connection.createStatement()) {
@@ -141,10 +141,10 @@ class JdbcMemberDaoTest {
         members.delete(connection, adwoa.id());
 
         assertFalse(database.queryOne(
-                "SELECT member_had_left_on(?, (now() AT TIME ZONE 'Africa/Accra')::date)",
+                "SELECT member_had_left_on(?, studio_today())",
                 Boolean.class, adwoa.id()));
         assertTrue(database.queryOne(
-                "SELECT member_had_left_on(?, (now() AT TIME ZONE 'Africa/Accra')::date + 1)",
+                "SELECT member_had_left_on(?, studio_today() + 1)",
                 Boolean.class, adwoa.id()));
         assertEquals(adwoa, members.findById(connection, adwoa.id()).orElseThrow());
     }
@@ -161,7 +161,8 @@ class JdbcMemberDaoTest {
 
     @Test
     void refusesToDeleteAMemberStillBookedForAClassToCome() throws SQLException {
-        int session = TestClasses.schedule(database, "Yoga", 10, 12);
+        int session = new JdbcClassSessionDao().scheduleOnFirstFreeEvening(
+                connection, "Yoga", "Comfort A.", 10, 12);
         database.queryOne("INSERT INTO booking (member_id, session_id) VALUES (?, ?) RETURNING 1",
                 Integer.class, KWAME, session);
 

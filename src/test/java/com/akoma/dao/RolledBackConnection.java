@@ -52,7 +52,9 @@ final class RolledBackConnection implements AutoCloseable {
                 query.setObject(i + 1, parameters[i]);
             }
             try (ResultSet row = query.executeQuery()) {
-                row.next();
+                if (!row.next()) {
+                    throw new IllegalStateException("The query returned no row: " + sql);
+                }
                 return row.getObject(1, type);
             }
         }

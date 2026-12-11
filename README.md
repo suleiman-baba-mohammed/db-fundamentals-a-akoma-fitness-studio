@@ -19,7 +19,7 @@ Fundamentals**.
 | Design rationale, including virtual classes and where the notes belong | [DESIGN.md](DESIGN.md) |
 | Improvement: a dispute timeline | [db/06_booking_timeline.sql](db/06_booking_timeline.sql), [db/queries/booking_timeline.sql](db/queries/booking_timeline.sql), explained in [DESIGN.md](DESIGN.md), section 4 |
 | Tests and checks for the database | [db/tests/](db/tests/) |
-| Evidence: the command, code version, date and machine behind each result | [docs/evidence/](docs/evidence/) |
+| Evidence: the command, code version, date and machine behind each result | [docs/evidence/](docs/evidence/README.md), indexed file by file |
 | The raw exports, measured before any design | [explore/](explore/), with results in [docs/evidence/before/](docs/evidence/before/) |
 | How AI tools were used | [AI-USE-LOG.md](AI-USE-LOG.md) |
 
@@ -33,7 +33,9 @@ Fundamentals**.
 ## Running it
 
 You need PostgreSQL 17 (Docker is the quickest), `psql` 16 or later (the query files
-pass their values with `\bind`), Java 21 or later and Maven 3.9.
+pass their values with `\bind`), Java 21 or later and Maven 3.9. Maven downloads the
+PostgreSQL JDBC driver itself, at the version pinned in [pom.xml](pom.xml)
+(`postgresql.version`).
 The commands are run from the repository root, in bash; PowerShell equivalents are given
 where they differ.
 
@@ -58,6 +60,9 @@ psql -h localhost -p 5433 -U postgres -d akoma -c "\password akoma_app"
 
 The second command is needed once: it asks for `akoma_app`'s password (type `lab`
 twice) and sends the server only its hash, so the password is never written in a file.
+`\password` needs a terminal to type into. A script with none, such as a CI job, would
+instead run `ALTER ROLE akoma_app PASSWORD` with a value from its secret store, never
+one written in the repository.
 `akoma_app` can do the front desk's work but cannot remove history or switch a rule off
 ([db/07_app_role.sql](db/07_app_role.sql)); `postgres` owns the tables.
 
@@ -69,6 +74,8 @@ for t in db/tests/0*_test.sql; do psql -h localhost -p 5433 -U postgres -d akoma
 bash db/tests/capacity_race.sh        # two connections race for the last place
 ```
 
+The loop runs every file named `NN_<name>_test.sql`, so a new database test must
+follow that pattern to be run. The two files ending in `_check.sql` are not tests:
 `db/tests/05_business_questions_check.sql` and `db/tests/07_virtual_classes_check.sql`
 add data the export lacks (a class nobody booked, a virtual class), run the questions,
 and roll back.

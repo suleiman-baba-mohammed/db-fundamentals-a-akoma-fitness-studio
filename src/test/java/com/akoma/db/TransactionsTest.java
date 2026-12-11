@@ -7,14 +7,17 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
  * Runs against the studio's database, built with db/build.sql, signed in as its owner
- * (AKOMA_DB_USER=postgres): the rows it commits are staff rows, with a name no real
- * staff member has, removed after each test, which the application's role may not do.
+ * (AKOMA_DB_USER=postgres): the rows it commits are staff rows, removed by number after
+ * each test, which the application's role may not do. Only the rows a test created are
+ * counted or removed, so a real staff member is never touched.
  */
 class TransactionsTest {
 
@@ -24,13 +27,15 @@ class TransactionsTest {
     private final ConnectionSource connections = new DriverManagerConnectionSource(
             DatabaseSettings.fromEnvironment(System.getenv()));
     private final Transactions transactions = new Transactions(connections);
+    // The staff numbers this test inserted, including any a rolled-back transaction undid.
+    private final List<Integer> createdStaffIds = new ArrayList<>();
 
     @AfterEach
     void removeTestStaff() throws SQLException {
         try (var connection = connections.open();
              PreparedStatement delete = connection.prepareStatement(
-                     "DELETE FROM staff WHERE full_name = ?")) {
-            delete.setString(1, TEST_STAFF_NAME);
+                     "DELETE FROM staff WHERE staff_id = ANY (?)")) {
+            delete.setArray(1, connection.createArrayOf("integer", createdStaffIds.toArray()));
             delete.executeUpdate();
         }
     }
@@ -113,6 +118,8 @@ class TransactionsTest {
 
         assertEquals(1, attempts.get());
         assertEquals("23514", ((SQLException) failure.getCause()).getSQLState());
+        // The message leads with the SQLSTATE, so one log line tells failures apart.
+        assertEquals("SQLSTATE 23514: simulated full class", failure.getMessage());
     }
 
     @Test
@@ -125,20 +132,26 @@ class TransactionsTest {
         assertEquals(0, countTestStaff());
     }
 
-    private static Integer insertTestStaff(Connection connection) throws SQLException {
+    private Integer insertTestStaff(Connection connection) throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement(
-                "INSERT INTO staff (full_name, role) VALUES (?, ?)")) {
+                "INSERT INTO staff (full_name, role) VALUES (?, ?) RETURNING staff_id")) {
             insert.setString(1, TEST_STAFF_NAME);
             insert.setString(2, "front desk");
-            return insert.executeUpdate();
+            try (ResultSet created = insert.executeQuery()) {
+                created.next();
+                int staffId = created.getInt(1);
+                createdStaffIds.add(staffId);
+                return staffId;
+            }
         }
     }
 
     private int countTestStaff() {
         return transactions.readOnly(connection -> {
             try (PreparedStatement count = connection.prepareStatement(
-                    "SELECT count(*) FROM staff WHERE full_name = ?")) {
-                count.setString(1, TEST_STAFF_NAME);
+                    "SELECT count(*) FROM staff WHERE staff_id = ANY (?)")) {
+                count.setArray(1,
+                        connection.createArrayOf("integer", createdStaffIds.toArray()));
                 try (ResultSet result = count.executeQuery()) {
                     result.next();
                     return result.getInt(1);
